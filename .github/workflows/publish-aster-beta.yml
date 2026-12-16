@@ -1,0 +1,93 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# One-time promotion of the exact signed and tested APK. No checkout, rebuild or signing key.
+name: Publish Aster beta 0.1-1e63076
+on:
+  push:
+    branches: [publish-beta-1e63076]
+    paths: ['.github/workflows/publish-aster-beta.yml']
+permissions:
+  actions: read
+  contents: write
+concurrency: publish-aster-beta-1e63076
+jobs:
+  publish:
+    if: github.repository == 'deadgl/Aster' && github.ref == 'refs/heads/publish-beta-1e63076'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      GH_REPO: deadgl/Aster
+      BUILD_COMMIT: 1e6307694c9e90eabef4671919c7b408aeb722ec
+      APK_SHA256: d0d78c354dd7b1400688c395fbef18570df707e3006b47fcffc938e5cc4c151c
+      CERT_SHA256: 005418fea039fa76d305f9bee00d0a3cd62eb638dddeee22cef8e08bac5e77b7
+    steps:
+      - name: Retrieve signed output from the successful ARM64 workflow
+        uses: actions/download-artifact@v8
+        with:
+          name: Aster-arm64
+          run-id: 49702797710
+          github-token: ${{ github.token }}
+          path: artifact
+      - name: Check source, package hash, version, signature and certificate
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(cat artifact/commit.txt)" = "$BUILD_COMMIT"
+          cp artifact/Aster-arm64.apk .
+          echo "$APK_SHA256  Aster-arm64.apk" | sha256sum --check -
+          BT=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
+          "$BT/apksigner" verify --print-certs Aster-arm64.apk > cert.txt
+          grep -F "certificate SHA-256 digest: $CERT_SHA256" cert.txt
+          "$BT/aapt2" dump badging Aster-arm64.apk > badging.txt
+          grep -F "package: name='io.github.deadgl.aster' versionCode='10778' versionName='0.1-1e63076'" badging.txt
+          grep -Fx "native-code: 'arm64-v8a'" badging.txt
+          if grep -q '^application-debuggable' badging.txt; then exit 1; fi
+      - name: Publish the beta with the APK as its only binary asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > notes.md <<'NOTES'
+          **Experimental ARM64 build for App Mode.** Aster runs inside Android without Android root. It installs alongside iDroid and SukiDroid as `io.github.deadgl.aster`. Download **Aster-arm64.apk** below.
+
+          **Direct KMS is locked.** Its settings entry opens read-only diagnostics. Physical testing on the Galaxy S24 Ultra is pending.
+
+          ## Getting started
+
+          1. Install the APK and complete the iPhone setup. Firmware is obtained separately from Apple.
+          2. Boot the plain guest first and check display, input and networking.
+          3. To try both guest profiles, create rootful before enabling rootless. Allow space for a second copy of the guest. Back up guest data before changing profiles.
+
+          ## Included and tested
+
+          - Vulkan and Turnip, display scaling and refresh limits, and a read-only shared Android folder with separate file transfers.
+          - Guest rootful profile creation, switching and removal verified on ARM64. The guest shell, dpkg architecture check and APT version check passed.
+          - Rootless bootstrap extraction tested. A controlled library loaded only when enabled in both test profiles and stayed out in Safe Mode.
+
+          Actual package-manager sessions, ElleKit and third-party tweaks still need device testing. No Apple firmware or third-party tweaks are included.
+
+          [Installation and recovery in Portuguese](https://github.com/deadgl/Aster/blob/main/docs/Instalacao-PT-BR.md) · [Test report](https://github.com/deadgl/Aster/blob/main/docs/Aster-validation.md) · [Build](https://github.com/deadgl/Aster/actions/runs/49702797710) · [Source and credits](https://github.com/deadgl/Aster/blob/1e6307694c9e90eabef4671919c7b408aeb722ec/CREDITS-ASTER.md)
+
+          Version code `10778` · GPL-3.0-or-later
+
+          APK SHA-256
+          ```
+          d0d78c354dd7b1400688c395fbef18570df707e3006b47fcffc938e5cc4c151c
+          ```
+          NOTES
+          gh api "repos/$GH_REPO/git/matching-refs/tags/beta" > refs.json
+          jq -e 'all(.[]; .ref != "refs/tags/beta")' refs.json
+          gh release create beta Aster-arm64.apk --target "$BUILD_COMMIT" --prerelease --latest=false \
+            --title "Aster beta 0.1-1e63076" --notes-file notes.md
+      - name: Confirm the published tag and download the released bytes again
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$GH_REPO/git/ref/tags/beta" --jq .object.sha)" = "$BUILD_COMMIT"
+          gh release view beta --json isDraft,isPrerelease,tagName,url,assets > release.json
+          jq -e '.isDraft == false and .isPrerelease == true and .tagName == "beta" and (.assets | length == 1) and .assets[0].name == "Aster-arm64.apk"' release.json
+          gh release download beta -p Aster-arm64.apk -D verify
+          echo "$APK_SHA256  verify/Aster-arm64.apk" | sha256sum --check -
+          jq -r .url release.json
