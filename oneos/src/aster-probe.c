@@ -17,14 +17,14 @@
 #include <time.h>
 #include <unistd.h>
 #include "recovery.h"
+#include "supervisor.h"
+#include <sched.h>
+#include <sys/mount.h>
+#include <sys/stat.h>
 
 #define BIT(buf,n) (((buf)[(n)/8] >> ((n)%8)) & 1)
 static int keys[64], nkeys;
 static preflight_t state;
-static int64_t millis(void) {
-    struct timespec t; clock_gettime(CLOCK_MONOTONIC,&t);
-    return (int64_t)t.tv_sec*1000+t.tv_nsec/1000000;
-}
 static bool line(const char *root,const char *name,const char *leaf,char *out,size_t len) {
     char path[PATH_MAX]; snprintf(path,sizeof path,"%s/%s/%s",root,name,leaf);
     int fd=open(path,O_RDONLY|O_CLOEXEC|O_NONBLOCK);
@@ -110,25 +110,61 @@ static void property(void *cookie,const char *name,const char *value,uint32_t se
         strstr(name,"thermal")||strstr(name,"audio")))printf("%s=%s\n",name,value);
 }
 static void each(const prop_info *info,void *cookie) {__system_property_read_callback(info,property,cookie);}
+static int check_keys(void *ctx) {
+    bool up=false,down=false;
+    for(int i=0;i<nkeys;i++) {
+        unsigned char bits[(KEY_MAX+8)/8]={0};
+        if(ioctl(keys[i],EVIOCGKEY(sizeof bits),bits)<0)return -1;
+        up|=BIT(bits,KEY_VOLUMEUP);down|=BIT(bits,KEY_VOLUMEDOWN);
+    }
+    return chord_sample(ctx,millis(),true,up,down)?1:0;
+}
+static int close_keys(void *unused) {
+    (void)unused;
+    int error=0;
+    while(nkeys)if(close(keys[--nkeys]))error=1;
+    return error;
+}
 static bool validate_chord(void) {
     if(!nkeys)return false;
-    puts("Release both volume keys, then hold both for 1.5 s. Timeout 15 s.");fflush(stdout);
+    puts("Rehearsal only. Release both volume keys, then hold both for 1.5 s. Timeout 15 s.");
+    fflush(stdout);
     chord_t sample={0};
-    int64_t end=millis()+15000;
-    while(millis()<end){
-        bool up=false,down=false;
-        for(int i=0;i<nkeys;i++){
-            unsigned char bits[(KEY_MAX+8)/8]={0};
-            if(ioctl(keys[i],EVIOCGKEY(sizeof bits),bits)<0)return false;
-            up|=BIT(bits,KEY_VOLUMEUP);down|=BIT(bits,KEY_VOLUMEDOWN);
-        }
-        if(chord_sample(&sample,millis(),true,up,down))return true;
-        usleep(20000);
+    session_t s={&sample,pulse_worker,check_keys,close_keys,15000,1200};
+    enum outcome result=supervise(&s);
+    printf("Rehearsal result=%d (1 means both keys stopped the test worker)\n",result);
+    return result==RETURN_KEYS;
+}
+// Only executed in a disposable child on an explicit --check-namespace.
+// Nothing is mounted over an existing path. This sets propagation to private
+// inside the new namespace and verifies that the parent kept its old one.
+static int isolate(int fd,void *arg) {
+    (void)fd;
+    const struct stat *original=arg;
+    struct stat ns;
+    if(geteuid()!=0||unshare(CLONE_NEWNS)||stat("/proc/self/ns/mnt",&ns)||
+        ns.st_ino==original->st_ino)return 1;
+    return mount(NULL,"/",NULL,MS_PRIVATE|MS_REC,NULL);
+}
+static int original_namespace(void *arg) {
+    const struct stat *original=arg;
+    struct stat ns;
+    return stat("/proc/self/ns/mnt",&ns)||ns.st_ino!=original->st_ino||ns.st_dev!=original->st_dev;
+}
+static int check_namespace(void) {
+    struct stat original;
+    if(geteuid()!=0||stat("/proc/self/ns/mnt",&original)) {
+        puts("Namespace check unavailable. It requires an existing root session.");
+        return 4;
     }
-    return false;
+    session_t s={&original,isolate,NULL,original_namespace,3500,3000};
+    bool ok=supervise(&s)==NORMAL_EXIT;
+    puts(ok?"Private namespace verified, child exited.":"Namespace check failed.");
+    return ok?0:4;
 }
 int main(int argc,char **argv){
-    if(argc>2 || (argc==2&&strcmp(argv[1],"--check-chord"))){puts("Usage: aster-probe [--check-chord]");return 2;}
+    if(argc==2&&!strcmp(argv[1],"--check-namespace"))return check_namespace();
+    if(argc>2 || (argc==2&&strcmp(argv[1],"--check-chord"))){puts("Usage: aster-probe [--check-chord | --check-namespace]");return 2;}
     struct utsname uts; if(!uname(&uts))printf("Kernel %s %s\n",uts.release,uts.machine);
     const char *props[]={"ro.product.model","ro.soc.model","ro.hardware.egl","ro.hardware.vulkan","ro.build.version.release"};
     for(size_t i=0;i<sizeof props/sizeof *props;i++){char v[PROP_VALUE_MAX]={0};if(__system_property_get(props[i],v)>0)printf("%s=%s\n",props[i],v);}
@@ -143,7 +179,7 @@ int main(int argc,char **argv){
     __system_property_foreach(each,NULL);
     if(argc==2)state.chord=validate_chord();
     printf("Return chord: %s\n",argc==1?"not tested":state.chord?"observed":"not verified");
-    for(int i=0;i<nkeys;i++)close(keys[i]);
+    close_keys(NULL);
     printf("Direct KMS: %s. No handoff or restore attempted.\n",may_transition(&state)?"eligible":"BLOCKED");
     return argc==2&&!state.chord?3:0;
 }

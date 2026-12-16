@@ -546,3 +546,6 @@ jobs:
           [ -e build/android/ikernel-base ] || { echo "no ikernel of the base: nothing to compare"; exit 0; }
           scripts/bench-compare.py --summary "$GITHUB_STEP_SUMMARY" "$IDROID_LOCAL_DIR/root" \
             build/android/ikernel-base build/android/ikernel
+      - name: Aster rootful profile, shell, dpkg and APT in the iOS guest
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: scripts/test-aster-guest.sh

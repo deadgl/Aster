@@ -16,6 +16,8 @@ for program in drm hw audio; do
     esac
     "${compiler[0]}" "${cc[@]}" "oneos/src/oneos-ios-$program.c" "${libs[@]}" -o "build/oneos/aster-$program"
 done
+cc -std=c11 -Wall -Wextra -Werror oneos/tests/supervisor.c -o build/host/supervisor-test
+build/host/supervisor-test
 cc -std=c11 -Wall -Wextra -Werror oneos/tests/recovery.c -o build/host/recovery-test
 build/host/recovery-test
 "${compiler[0]}" "${cc[@]}" oneos/src/aster-probe.c -o build/oneos/aster-probe
