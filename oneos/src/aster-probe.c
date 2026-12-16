@@ -18,6 +18,8 @@
 #include <unistd.h>
 #include "recovery.h"
 #include "supervisor.h"
+#include "route_probe.h"
+#include "buffer_probe.h"
 #include <sched.h>
 #include <sys/mount.h>
 #include <sys/stat.h>
@@ -52,7 +54,8 @@ static void inventory(const char *dir,const char *prefix,const char *attr,const 
     if(!count)printf("%s no readable entries\n",dir);
     closedir(d);
 }
-static void drm_card(int fd) {
+static void drm_card(int fd,const char *name,route_probe *route) {
+    if(route)report_caps(fd,name);
     uint32_t connectors[64]={0};
     struct drm_mode_card_res r={.count_connectors=64,.connector_id_ptr=(uintptr_t)connectors};
     if(ioctl(fd,DRM_IOCTL_MODE_GETRESOURCES,&r)||r.count_connectors>64){
@@ -66,6 +69,7 @@ static void drm_card(int fd) {
         if(ioctl(fd,DRM_IOCTL_MODE_GETCONNECTOR,&c)||c.count_modes>256)continue;
         printf("  id=%u type=%u encoder=%u connected=%d\n",c.connector_id,c.connector_type,c.encoder_id,c.connection==1);
         if(c.connection!=1||c.connector_type!=DRM_MODE_CONNECTOR_DSI)continue;
+        if(route)report_controller(route,fd,name,&c);
         for(uint32_t j=0;j<c.count_modes;j++) {
             const struct drm_mode_modeinfo *m=&modes[j];
             printf("  DSI %ux%u %u Hz%s\n",m->hdisplay,m->vdisplay,m->vrefresh,
@@ -74,7 +78,7 @@ static void drm_card(int fd) {
         }
     }
 }
-static void nodes(const char *dir,bool input) {
+static void nodes(const char *dir,bool input,route_probe *route) {
     DIR *d=opendir(dir);
     if(!d){printf("%s unavailable (%s)\n",dir,strerror(errno));return;}
     struct dirent *e;
@@ -82,16 +86,22 @@ static void nodes(const char *dir,bool input) {
         const char *s=e->d_name;
         if(input?strncmp(s,"event",5)!=0:(strncmp(s,"card",4)&&strncmp(s,"renderD",7)))continue;
         int fd=openat(dirfd(d),s,O_RDONLY|O_NONBLOCK|O_CLOEXEC|O_NOFOLLOW);
-        if(fd<0){printf("%s/%s %s\n",dir,s,strerror(errno));continue;}
+        if(fd<0){
+            if(input&&route)route->incomplete=true;
+            printf("%s/%s %s\n",dir,s,strerror(errno));continue;
+        }
         if(!input){
             printf("%s/%s readable\n",dir,s);
-            if(!strncmp(s,"card",4))drm_card(fd);
+            if(!strncmp(s,"card",4))drm_card(fd,s,route);
         } else {
             unsigned char k[(KEY_MAX+8)/8]={0};
             struct input_absinfo x={0},y={0};
             bool touch=ioctl(fd,EVIOCGABS(ABS_MT_POSITION_X),&x)==0 &&
                        ioctl(fd,EVIOCGABS(ABS_MT_POSITION_Y),&y)==0 && x.maximum>x.minimum && y.maximum>y.minimum;
-            if(touch){printf("%s touch x=%d..%d y=%d..%d\n",s,x.minimum,x.maximum,y.minimum,y.maximum);state.touch=true;}
+            if(touch){
+                printf("%s touch x=%d..%d y=%d..%d\n",s,x.minimum,x.maximum,y.minimum,y.maximum);
+                if(route)add_contact_source(route,fd,s);
+            }
             if(ioctl(fd,EVIOCGBIT(EV_KEY,sizeof k),k)>=0) {
                 if(BIT(k,KEY_POWER))printf("%s power key\n",s);
                 if((BIT(k,KEY_VOLUMEUP)||BIT(k,KEY_VOLUMEDOWN))&&nkeys<64) {
@@ -163,23 +173,33 @@ static int check_namespace(void) {
     return ok?0:4;
 }
 int main(int argc,char **argv){
+    if(argc==2&&!strcmp(argv[1],"--check-buffer"))return check_buffer();
     if(argc==2&&!strcmp(argv[1],"--check-namespace"))return check_namespace();
-    if(argc>2 || (argc==2&&strcmp(argv[1],"--check-chord"))){puts("Usage: aster-probe [--check-chord | --check-namespace]");return 2;}
+    const bool chord=argc==2&&!strcmp(argv[1],"--check-chord");
+    const bool trial=argc==2&&!strcmp(argv[1],"--check-route");
+    if(argc!=1&&!chord&&!trial){puts("Usage: aster-probe [--check-chord | --check-namespace | --check-route | --check-buffer]");return 2;}
+    route_probe route={0};
     struct utsname uts; if(!uname(&uts))printf("Kernel %s %s\n",uts.release,uts.machine);
     const char *props[]={"ro.product.model","ro.soc.model","ro.hardware.egl","ro.hardware.vulkan","ro.build.version.release"};
     for(size_t i=0;i<sizeof props/sizeof *props;i++){char v[PROP_VALUE_MAX]={0};if(__system_property_get(props[i],v)>0)printf("%s=%s\n",props[i],v);}
     state.root=geteuid()==0;
     printf("uid=%u kgsl=%s PAL library=%s\n",getuid(),access("/dev/kgsl-3d0",R_OK)?"not readable":"readable",
         access("/vendor/lib64/libpalclient.so",R_OK)?"not readable":"present, ABI unknown");
-    nodes("/dev/dri",false);nodes("/dev/input",true);
-    inventory("/sys/class/backlight","","brightness","max_brightness");
-    inventory("/sys/class/power_supply","","type","capacity");
+    nodes("/dev/dri",false,trial?&route:NULL);
+    nodes("/dev/input",true,trial?&route:NULL);
+    if(!trial){
+        inventory("/sys/class/backlight","","brightness","max_brightness");
+        inventory("/sys/class/power_supply","","type","capacity");
+        inventory("/sys/class/thermal","thermal_zone","type","temp");
+        __system_property_foreach(each,NULL);
+    }
     inventory("/sys/class/lcd","","vrr","vrr_lfd");
-    inventory("/sys/class/thermal","thermal_zone","type","temp");
-    __system_property_foreach(each,NULL);
-    if(argc==2)state.chord=validate_chord();
-    printf("Return chord: %s\n",argc==1?"not tested":state.chord?"observed":"not verified");
+    if(chord)state.chord=validate_chord();
     close_keys(NULL);
+    bool observed=trial&&finish_route(&route);
+    if(trial)printf("Route trial: %s\n",observed?"observed":"inconclusive");
+    printf("Return chord: %s\n",!chord?"not tested":state.chord?"observed":"not verified");
     printf("Direct KMS: %s. No handoff or restore attempted.\n",may_transition(&state)?"eligible":"BLOCKED");
-    return argc==2&&!state.chord?3:0;
+    if(trial&&!observed)return 5;
+    return chord&&!state.chord?3:0;
 }

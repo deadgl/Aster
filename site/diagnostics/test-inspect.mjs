@@ -73,6 +73,21 @@ const displayed=el('items').children.map(card=>card.children[2].textContent).joi
 for(const label of ['32,5 °C','Preferido','separados','isolamento','vários candidatos'])assert(displayed.includes(label),label);
 assert(!displayed.includes('max_brightness=0'));
 assert.equal(el('items').children.length,13);
+const trial=dense+'\nDSI route card7 connector=411 encoder=251 crtc=855 mode=720x1560 nominal_hz=60\n'+
+  'DRM caps card7 prime_import=1 dumb_buffer=1 modifiers=unknown\nTouch trial: observed event8\nBuffer trial: RGBA round trip verified';
+const route=context.parseReport(trial);
+assert.equal(route.observed,'event8');
+assert.equal(route.routes.length,1);
+assert.equal(route.caps.length,1);
+assert.equal(route.buffer,true);
+assert.equal(context.parseReport(trial.replace('observed event8','observed event44')).observed,undefined);
+assert.equal(context.parseReport(trial+'\nTouch trial: ambiguous').observed,undefined);
+assert.equal(context.parseReport(trial+'\nBuffer trial: inconclusive').buffer,false);
+el('source').value=trial;
+el('run').onclick();
+const screen=el('items').children.map(card=>card.children[2].textContent).join('\n');
+for (const label of ['nominal_hz=60','event8 ·','pixels RGBA','prime_import=1'])assert(screen.includes(label),label);
+assert(!screen.includes('vários candidatos'));
 el('source').value=sample.replace('kgsl=readable','kgsl=not readable')+'\n/dev/input unavailable (Permission denied)';
 el('run').onclick();
 assert(el('message').textContent.includes('negadas'));

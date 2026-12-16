@@ -22,6 +22,26 @@ The chord rehearsal runs a disposable worker. Release both volume buttons and th
 
 The optional `--check-namespace` mode requires an existing privileged session. It creates a temporary child mount namespace and changes its propagation to private only after verifying a different namespace ID. It checks the parent identity after the child exits. No filesystem is overlaid and no service stopped. It returns 4 if unavailable. The app never requests this mode or obtains root. Avoid running any unverified file in a privileged session. Ordinary diagnostic reports can be reviewed and redacted before sharing.
 
+## Display and input trials
+
+The updated standalone probe adds two optional checks. Both leave Android in control. The APK only calls the default inventory. Neither trial is a permission to start the backend.
+
+- `--check-route` reads the current DSI encoder and display controller, the controller's configured mode and the DRM driver's advertised import capabilities. The nominal refresh rate is separate from live VRR and frame rate. Use the same verified binary as above. A regular app may lack permission to read the nodes.
+- With the screen awake, wait for **READY**. Tap once in a blank area, lift your finger and wait for the second prompt. Tap again and lift. Hold each tap for about 0.2 seconds. Android will still receive the taps. The probe polls only slot occupancy during this 15-second exercise, without grabbing input or recording touch coordinates. Multiple responding nodes, unreadable slots, two fingers, loss of the device or timeout leave the input unconfirmed. Event numbers only describe the current run.
+- `--check-buffer` runs **without root**. A supervised worker allocates its own 64 × 64 RGBA Android hardware buffer and sends the handle over a private UNIX socket pair using display-link headers. It checks the pixel pattern with CPU access and sends a release acknowledgement. This covers local handle transport only. It cannot establish Vulkan rendering, DMA-BUF import, scanout, cross-UID communication or fence behavior.
+
+If a privileged Termux session is already available and you want to use it for the first check, the following commands keep the second check unprivileged. Use a fresh output file after checking the binary against its published SHA-256.
+
+```sh
+cd "$HOME"
+{
+  su -c "$HOME/aster-probe --check-route"
+  ./aster-probe --check-buffer
+} | tee aster-route.txt
+```
+
+The route trial returns 0 only for one active DSI controller and a single responding touch source. It returns 5 if inconclusive. The buffer trial returns 0 on a successful round trip or 6 on failure. Review both output lines since the pipeline exit status belongs to `tee`. A route report intentionally skips the long power, temperature and service inventory. Run the default probe separately for that information.
+
 ## Experimental backend
 
 | Component | Scope |

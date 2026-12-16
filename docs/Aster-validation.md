@@ -1,6 +1,12 @@
 # Aster 0.1-1e63076 · validação
 
-A instalação e os testes no SM-S928B ainda estão pendentes. Todos os resultados abaixo foram obtidos em uma máquina de desenvolvimento ou em runners do GitHub. Nenhuma ação foi executada no celular.
+Os testes de compilação e do guest abaixo foram feitos em ambiente de desenvolvimento ou no GitHub Actions. A seção de diagnóstico físico registra separadamente os ensaios que o operador executou no aparelho.
+
+## Diagnóstico físico no SM-S928B
+
+O diagnóstico do aplicativo abriu sem root. O utilitário ARM64 da versão 0.1-1e63076 passou na verificação de SHA-256 e, em sessão privilegiada separada, enumerou o painel DSI, os modos de tela, as entradas, o brilho e a bateria. Os botões de volume apareceram em dispositivos diferentes. Ao pressionar ambos, o supervisor encerrou o processo de teste. Em outro ensaio, um processo filho criou um namespace de montagem privado e terminou com o namespace do pai preservado.
+
+A One UI permaneceu ativa. Esses resultados não demonstram a recuperação da tela depois de uma falha. Dois dispositivos anunciaram as mesmas faixas de toque. O [diagnóstico atualizado](../oneos/README.md#display-and-input-trials) acrescenta ensaios de identificação da entrada e de transporte local de um buffer fora da tela. Esses ensaios são posteriores ao APK desta validação e aguardam resultado físico.
 
 ## Identidade do pacote
 
@@ -54,7 +60,7 @@ O benchmark avaliou seis operações básicas, com dez execuções de cada uma. 
 
 ## O que falta verificar
 
-- **Instalação no Android** — coexistência com os outros APKs, boot na Adreno 750, câmera, áudio, rede, temperatura e estabilidade de quadros, inclusive em QHD+.
+- **App Mode** — coexistência com os outros APKs, boot na Adreno 750, câmera, áudio, rede, temperatura e estabilidade de quadros, inclusive em QHD+.
 - **Arquivos** — permissões persistentes de pasta e integração com o app Arquivos. A pasta Android compartilhada é somente para leitura no iOS. Os fluxos de envio nos dois sentidos são separados.
 - **Pacotes** — execução do serviço de inicialização em uma sessão gráfica, atualização dos repositórios, resolução de dependências e uso real de Sileo, Zebra e MTerminal. O teste da versão do APT não cobre uma transação de instalação.
 - **Tweaks** — o APK não acompanha ElleKit. Não foram validados Flex 3, FLEXing, PrisonFLEX ou Filza, nem a recuperação de um crash causado por um pacote real. Aster não altera a arquitetura desses pacotes.

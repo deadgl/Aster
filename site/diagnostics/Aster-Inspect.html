@@ -70,6 +70,10 @@ function parseReport(raw) {
  const split=up&&down&&!buttons.some(x=>x.endsWith('up=1 down=1'));
  const chordIndex=lines.findLastIndex(x=>x.startsWith('Return chord:'));
  const namespace=lines.filter(x=>/^(Private namespace verified, child exited\.|Namespace check (failed\.|unavailable\..*))$/.test(x)).at(-1);
+ const touchTrial=lines.filter(x=>x.startsWith('Touch trial: ')).at(-1);
+ const observed=touchTrial?.match(/^Touch trial: observed (event\d+)$/)?.[1];
+ const input=matches(/^event\d+ touch x=/);
+ const buffer=lines.filter(x=>x.startsWith('Buffer trial: ')).at(-1);
  return {
    valid:has(/^Kernel \S+ (aarch64|arm64)$/)&&has(/^uid=\d+ kgsl=/)&&has(/^Direct KMS: /),
    model, soc:prop('ro.soc.model'),os:prop('ro.build.version.release'),
@@ -78,7 +82,10 @@ function parseReport(raw) {
    native:modes.some(m=>/^DSI 1440x3120 120 Hz/.test(m)),
    gpu:matches(/^(\/dev\/dri\/(renderD|card)\d+ readable|ro\.hardware\.(vulkan|egl)=)/),
    kgsl:has(/^uid=\d+ kgsl=readable /),
-   input:matches(/^event\d+ touch x=/),
+   input,touchTrial,observed:input.some(s=>s.startsWith(observed+' '))?observed:undefined,
+   routes:matches(/^DSI route card\d+ connector=\d+ encoder=\d+ crtc=/),
+   caps:matches(/^DRM caps card\d+ prime_import=/),
+   buffer:buffer===undefined?undefined:buffer==='Buffer trial: RGBA round trip verified',
    power:matches(/^\S+ type=Battery capacity=\d+$/i),
    backlight,thermal,buttons,split,
    chord:chordIndex>0&&lines[chordIndex]==='Return chord: observed'&&lines[chordIndex-1].startsWith('Rehearsal result=1 '),
@@ -137,8 +144,15 @@ function render() {
  rows('Kernel',d.kernel.concat(d.uid));
  card(tr('Target panel mode','Modo de tela desejado'),d.native,'1440 × 3120 · 120 Hz\n'+tr('Listed modes do not confirm the active refresh rate or FPS.','A lista de modos não confirma a frequência em uso nem o FPS.'));
  rows(tr('Internal display','Tela interna'),d.dsi.concat(modeLines(d.modes)));
- rows('DRM / GPU',d.gpu.concat(d.kgsl?['KGSL']:[]));
- rows(tr('Touch','Toque'),d.input.concat(d.input.length>1?[tr('Multiple candidates. The primary input is unverified.','Há vários candidatos. A entrada principal segue sem confirmação.')]:[]));
+ if(d.routes.length)card(tr('Display controller','Controlador de tela'),d.routes.length===1&&/ crtc=[1-9]\d* mode=[1-9]\d*x[1-9]\d* /.test(d.routes[0]),
+   d.routes.join('\n')+'\n'+tr('The nominal rate can differ from live VRR.','A frequência nominal pode diferir da frequência variável em uso.'));
+ rows('DRM / GPU',d.gpu.concat(d.kgsl?['KGSL']:[],d.caps));
+ if(d.buffer!==undefined)card(tr('Offscreen buffer','Buffer fora da tela'),d.buffer,
+   d.buffer?tr('RGBA pixels matched over a private socket. Screen output remains untested.','Os pixels RGBA chegaram intactos pelo socket privado. A exibição na tela segue sem teste.'):tr('Run the buffer test without root.','Execute o teste de buffer sem root.'));
+ rows(tr('Touch','Toque'),d.input.concat(!d.touchTrial&&d.input.length>1?[tr('Multiple candidates. The primary input is unverified.','Há vários candidatos. A entrada principal segue sem confirmação.')]:[]));
+ if(d.touchTrial)card(tr('Two-tap trial','Teste de dois toques'),!!d.observed,d.observed?
+   d.observed+' · '+tr('Both taps reached this input during this run.','Essa entrada respondeu aos dois toques nesta execução.'):
+   tr('No unique response confirmed.','Não foi possível confirmar uma única entrada.'));
  rows(tr('Backlight','Brilho'),d.backlight);rows(tr('Battery','Bateria'),d.power);
  rows(tr('Buttons','Botões'),d.buttons.concat(d.split?[tr('Volume keys use separate devices.','Os botões de volume usam dispositivos separados.')]:[]));
  card(tr('Volume rehearsal','Ensaio de volume'),d.chord,d.chord?tr('The worker stopped. One UI stayed active.','O processo de teste parou. A One UI continuou ativa.'):tr('Needs a successful --check-chord report.','Requer um relatório bem-sucedido com --check-chord.'));
