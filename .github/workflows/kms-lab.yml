@@ -72,6 +72,10 @@ jobs:
       contents: write
       actions: read
     steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
       - uses: actions/download-artifact@v8
         with:
           name: Aster-KMS-Lab-arm64
@@ -97,6 +101,7 @@ jobs:
 
           APK SHA-256 \`$digest\`
           EOF
+          python3 .github/scripts/changelog.py lab
           if ! gh release view "$tag" --json databaseId >/dev/null 2>&1; then
             gh release create "$tag" --target "$GITHUB_SHA" --draft --prerelease --latest=false --title "$title" --notes-file notes
           fi

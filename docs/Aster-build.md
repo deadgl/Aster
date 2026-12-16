@@ -17,6 +17,21 @@ The initial label is **Alpha** while validation is incomplete or failing. A succ
 
 The tag `build-<versionCode>-<first 12 APK SHA-256 digits>` distinguishes different binaries and preserves download links. A repeat with identical bytes reuses the existing release. Existing stable releases and the old `beta` tag stay untouched. To retry an interrupted publication, run **Aster pre-releases** on main with the full source SHA while the build artifact is available. Changes to the publisher also reconcile the preceding main commit.
 
+### Changelogs
+
+Every Aster and KMS Lab release starts with a **Changelog** section. Each app compares its source with the closest earlier release of the same app on the first-parent history. The first release links to its source. Alpha-to-Beta promotion keeps the original notes, including corrections.
+
+For a user-facing summary, end the commit message with one or more optional trailers. Use the line for the affected app, or both when a change spans the two.
+
+```text
+Aster-Change: Open the signed companion from Hardware Diagnostics.
+Lab-Change: Copy the local report after a blocked check.
+```
+
+Without a trailer, the publisher uses the commit subject. The list shows up to ten distinct entries with commit links and a link to the full comparison. The first six releases use [reviewed summaries](release-notes.json). Manual releases with an existing Changelog or What’s New heading keep their own notes. The publisher fills missing sections on publication and when its configuration changes. The backfill updates only the release description.
+
+Run `python3 .github/scripts/test_changelog.py` and `python3 .github/scripts/test_prerelease.py` offline to exercise the policy.
+
 ## Toolchains and local build
 
 - macOS with Xcode 27.2 and the iOS, watchOS and macOS SDKs for the guest helpers and Metal bundles.

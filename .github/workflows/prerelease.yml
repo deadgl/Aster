@@ -9,7 +9,9 @@ on:
   # Reconcile the previous main build when installing/updating the publisher.
   push:
     branches: [main]
-    paths: ['.github/workflows/prerelease.yml', '.github/scripts/prerelease.py']
+    paths: ['.github/workflows/prerelease.yml', '.github/scripts/prerelease.py', '.github/scripts/changelog.py', 'docs/release-notes.json']
+  release:
+    types: [published]
   workflow_dispatch:
     inputs:
       commit:
@@ -20,6 +22,24 @@ on:
 permissions: {}
 
 jobs:
+  manual-notes:
+    if: github.repository == 'deadgl/Aster' && github.event_name == 'release'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Add missing notes to a manually published release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_ID: ${{ github.event.release.id }}
+        run: python3 .github/scripts/changelog.py backfill
+
   publish:
     if: >-
       github.repository == 'deadgl/Aster' && github.ref == 'refs/heads/main' &&
@@ -42,7 +62,14 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - name: Test publication policy
-        run: python3 .github/scripts/test_prerelease.py
+        run: |
+          python3 .github/scripts/test_prerelease.py
+          python3 .github/scripts/test_changelog.py
+      - name: Fill missing changelogs without replacing existing notes or assets
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/scripts/changelog.py backfill
       - name: Verify and publish signed ARM64 packages
         env:
           GH_TOKEN: ${{ github.token }}

@@ -10,6 +10,7 @@ import tempfile
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 import zipfile
+import changelog
 
 REPO = "deadgl/Aster"
 PROJECT = f"https://github.com/{REPO}"
@@ -138,6 +139,11 @@ def publish(directory, sha, tag, marker, fields):
                       dict(fields, tag_name=tag, target_commitish=sha, draft=True))
     require(release["prerelease"] and release["target_commitish"] == sha
             and marker in (release["body"] or ""), "Refusing to change an unrelated release")
+    # Keep the original change list on promotion, including any editorial corrections.
+    old = release["body"].replace("\r\n", "\n")
+    if old.startswith("## Changelog\n") and changelog.DETAILS in old and changelog.DETAILS in fields["body"]:
+        fields = dict(fields, body=old.split(changelog.DETAILS, 1)[0] + changelog.DETAILS
+                      + fields["body"].split(changelog.DETAILS, 1)[1])
     path = f"releases/{release['id']}"
     existing = {a["name"]: a for a in release["assets"]}
     for name in (APK, SUMS):
@@ -170,6 +176,7 @@ def main():
         print("No successful signed build yet for", sha)
         return
     checks = results(runs)
+    history, _ = changelog.catalog(api)
     for run in builds:
         artifacts = api(f"actions/runs/{run['id']}/artifacts?name=Aster-arm64")["artifacts"]
         for artifact in artifacts:
@@ -182,7 +189,9 @@ def main():
                                stdout=archive, check=True, timeout=180)
                 archive.seek(0)
                 code, version, digest = stage(archive, artifact, sha, Path(tmp))
-                publish(Path(tmp), sha, *publication(sha, run["id"], version, code, digest, checks))
+                tag, marker, fields = publication(sha, run["id"], version, code, digest, checks)
+                fields["body"] = changelog.prepend(fields["body"], "aster", sha, history)
+                publish(Path(tmp), sha, tag, marker, fields)
 
 
 if __name__ == "__main__":

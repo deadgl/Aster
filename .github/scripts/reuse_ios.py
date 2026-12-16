@@ -21,6 +21,7 @@ NON_IOS_DIRS = ("site/", "docs/", "oneos/", "app/", "tests/", "tools/fwprep/",
                 "gpu/host/", "gpu/patches/metal2vulkan/", ".github/prompts/",
                 ".github/upstream-disabled/")
 NON_IOS_FILES = {
+    ".github/scripts/changelog.py", ".github/scripts/test_changelog.py",
     ".github/workflows/test.yml", ".github/workflows/kms-lab.yml",
     ".github/workflows/prerelease.yml", ".github/scripts/prerelease.py", ".github/scripts/test_prerelease.py",
     WORKFLOW, ".github/scripts/reuse_ios.py", ".github/scripts/test_reuse_ios.py",

@@ -117,13 +117,20 @@ class Publication(unittest.TestCase):
             (root/pr.APK).write_bytes(APK)
             (root/pr.SUMS).write_text("test")
             alpha = metadata([CHECKS[0], ("test", "pending", 2)])
+            alpha[2]["body"] = "## Changelog\n\n- Initial note" + pr.changelog.DETAILS + alpha[2]["body"]
             with self.assertRaises(OSError):
                 pr.publish(root, SHA, *alpha)
             self.assertTrue(state["draft"])
             pr.publish(root, SHA, *alpha)
             pr.publish(root, SHA, *alpha)
-            pr.publish(root, SHA, *metadata())
+            state["body"] = state["body"].replace("Initial note", "Edited note")
+            beta = metadata()
+            beta[2]["body"] = "## Changelog\n\n- Rebuilt note" + pr.changelog.DETAILS + beta[2]["body"]
+            pr.publish(root, SHA, *beta)
             self.assertTrue(state["name"].startswith("Aster Beta "))
+            self.assertIn("Edited note", state["body"])
+            self.assertNotIn("Rebuilt note", state["body"])
+            self.assertEqual(state["body"].count("## Changelog"), 1)
             self.assertEqual(events, ["draft", pr.APK, "interrupted", pr.SUMS, "publish", "publish"])
             state["prerelease"] = False
             with self.assertRaises(RuntimeError):

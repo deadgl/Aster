@@ -1,0 +1,39 @@
+{
+  "aster": {
+    "1e6307694c9e90eabef4671919c7b408aeb722ec": [
+      "Run iOS in App Mode without Android root. Aster installs alongside iDroid and SukiDroid.",
+      "Choose Vulkan or Turnip on supported devices, adjust display scaling and refresh limits, and open a read-only Android folder from the guest.",
+      "Create a separate rootful iPhone profile with Procursus, switch back to the original system, or try the optional rootless bootstrap.",
+      "Inspect hardware and use Safe Mode for recovery. Full Direct KMS and third-party tweak compatibility remain unverified."
+    ],
+    "cbc91e4d223ce4de7f9cfc434edd0e8686ac8d9c": [
+      "Fixed guest permission and ownership reporting for system files. File paths and open descriptors now agree without changing Android permissions.",
+      "Updated the iDroid base to b8ea481, including faster IPA extraction, improved blur rendering and stricter firmware download checks.",
+      "Added an offline diagnostics reader in English and Portuguese. The standalone probe can now identify the active DSI route, distinguish touchscreen devices and test a shared graphics buffer.",
+      "The experimental display bridge now follows the active panel timing and tracks multiple touch slots. Direct KMS remains locked."
+    ],
+    "95820448ffa5367630ac800df71c33334585c8bd": [
+      "Each verified ARM64 build now has a permanent release page with its APK and SHA-256 checksum.",
+      "Turn on Beta builds in Settings to find tested updates by Android version code. Alpha downloads stay manual.",
+      "Install this update from GitHub if your current Aster version still checks the old beta tag.",
+      "This build stayed Alpha because Docker Hub blocked the Bash 3.2 check. The guest tests passed."
+    ],
+    "0535e6c8750aab6c9217e9446f422aa00e3c3bf5": [
+      "Fixed the check that blocked the previous Alpha from becoming a Beta. The build now verifies the Bash 3.2 source archive and compiles it without Docker Hub.",
+      "The full automated suite passed. This change affects build verification only. The Android and guest features are unchanged from 9582044."
+    ],
+    "f4047f0b543e65df58f547719961eabc5eed2bc6": [
+      "Open the separately installed Aster KMS Lab from Settings → Hardware Diagnostics. If it is missing, Aster links to its releases.",
+      "Aster checks the companion signature before opening it. The main app and iOS guest continue to run without Android root.",
+      "The optional lab can test a short hardware overlay. Full-screen iOS Direct KMS remains locked."
+    ]
+  },
+  "lab": {
+    "f4047f0b543e65df58f547719961eabc5eed2bc6": [
+      "First standalone KMS Lab Alpha for ARM64 devices running Android 13 or newer. It works without Aster or iOS firmware.",
+      "Check the active DSI route, refresh events, spare overlay planes and volume buttons with existing root. The initial driver check sends no visible frame.",
+      "On compatible devices, manually arm a three-second, six-color DRM overlay. The native supervisor monitors the worker, timeouts and the volume-key exit.",
+      "Copy a local report even when Android retains display control. The recovery tests ran on Linux VKMS. Physical device support is still unverified."
+    ]
+  }
+}
