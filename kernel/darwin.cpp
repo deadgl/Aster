@@ -148,10 +148,8 @@ int set_guest_mode(const char* host_path, int fd, uint32_t mode, bool follow) {
 constexpr const char* kOwnerAttr = "user.idroid.owner";
 constexpr const char* kFlagsAttr = "user.idroid.flags";
 
-// Files on the immutable System volume or /dev default to root:wheel and normally carry no
-// user.idroid.* xattrs. Set-ID firmware files are the exception: extraction records their
-// APFS owner/group so exec does not collapse a nonzero setgid group to wheel. Skipping the
-// owner query for ordinary immutable paths avoids xattr syscalls during scans.
+// System files default to root:wheel. Virtual modes can still exist under
+// these prefixes. Only skip the owner lookup for ordinary system files.
 bool is_immutable_system_path(const char* host_path) {
   if (!host_path) return false;
   if (strncmp(host_path, "/dev/", 5) == 0 || strcmp(host_path, "/dev") == 0) return true;
@@ -337,35 +335,32 @@ void apply_guest_mode(struct ::stat& st, const char* host_path, int fd, bool fol
     if (n == sizeof links) st.st_nlink = links;
   }
   if (!need_owner && !need_mode) return;
-  if (host_path && is_immutable_system_path(host_path)) {
-    if (need_owner) {
-      st.st_uid = st.st_gid = 0;
-      if (st.st_mode & (S_ISUID | S_ISGID)) {
-        uint32_t own[2];
-        ssize_t on = getxattr(host_path, kOwnerAttr, own, sizeof own);
-        if (on == sizeof own) {
-          st.st_uid = own[0];
-          st.st_gid = own[1];
-        }
-      }
-    }
+  const bool system = host_path && is_immutable_system_path(host_path);
+  // Aster keeps special bits only in guest metadata. Read the virtual mode
+  // before using it to decide whether a system file has a recorded owner.
+  mode_t effective = st.st_mode;
+  if ((need_mode || system) && (S_ISREG(effective) || S_ISDIR(effective))) {
+    uint16_t v;
+    ssize_t n = fd >= 0 ? fgetxattr(fd, kModeAttr, &v, sizeof v)
+                        : (follow ? getxattr(host_path, kModeAttr, &v, sizeof v)
+                                  : lgetxattr(host_path, kModeAttr, &v, sizeof v));
+    if (n == sizeof v) effective = (effective & S_IFMT) | (v & 07777);
+    if (need_mode) st.st_mode = effective;
+  }
+  if (!need_owner) return;
+  if (system && !(effective & (S_ISUID | S_ISGID))) {
+    st.st_uid = st.st_gid = 0;
     return;
   }
-  if (need_owner) {
-    uint32_t own[2];
-    ssize_t on = fd >= 0 ? fgetxattr(fd, kOwnerAttr, own, 8)
-                         : (follow ? getxattr(host_path, kOwnerAttr, own, 8) : lgetxattr(host_path, kOwnerAttr, own, 8));
-    if (on == 8) {
-      st.st_uid = own[0];
-      st.st_gid = own[1];
-    } else {
-      st.st_uid = st.st_gid = default_owner(host_path, fd);
-    }
+  uint32_t own[2];
+  ssize_t on = fd >= 0 ? fgetxattr(fd, kOwnerAttr, own, sizeof own)
+                       : (follow ? getxattr(host_path, kOwnerAttr, own, sizeof own)
+                                 : lgetxattr(host_path, kOwnerAttr, own, sizeof own));
+  if (on == sizeof own) {
+    st.st_uid = own[0];
+    st.st_gid = own[1];
+  } else {
+    st.st_uid = st.st_gid = system ? 0 : default_owner(host_path, fd);
   }
-  if (!need_mode || S_ISLNK(st.st_mode)) return;
-  uint16_t v;
-  ssize_t n = fd >= 0 ? fgetxattr(fd, kModeAttr, &v, 2)
-                      : (follow ? getxattr(host_path, kModeAttr, &v, 2) : lgetxattr(host_path, kModeAttr, &v, 2));
-  if (n == 2) st.st_mode = (st.st_mode & S_IFMT) | (v & 07777);
 }
 }  // namespace idroid::darwin

@@ -18,8 +18,10 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <string>
 
 #include "../../kernel/darwin.h"
+#include "../../kernel/path.h"
 #include "../../kernel/proc.h"
 #include "../../kernel/shm.h"
 #include "../../kernel/trap.h"
@@ -67,6 +69,37 @@ static bool guest_state(int fd, uint32_t* mode, uint32_t* uid, uint32_t* gid) {
   *uid = st.st_uid;
   *gid = st.st_gid;
   return true;
+}
+
+// The guest test programs live under /usr. The fast path for that tree must
+// see the same virtual mode as fstat, without setting host special bits.
+static void check_system_mode(const char* dir) {
+  std::string root = std::string(dir) + "/guest-mode-XXXXXX";
+  if (!mkdtemp(root.data())) fatal("mkdtemp: %s", strerror(errno));
+  path::set_root(root.c_str());
+  root = path::root();
+  const std::string usr = root + "/usr", name = usr + "/sample";
+  if (mkdir(usr.c_str(), 0700) != 0) fatal("mkdir: %s", strerror(errno));
+  int fd = open(name.c_str(), O_CREAT | O_EXCL | O_RDWR, 0600);
+  if (fd < 0) fatal("create sample: %s", strerror(errno));
+  check(darwin::set_owner(name.c_str(), fd, 123, 456) == 0, "assign virtual owner");
+  check(darwin::set_guest_mode(name.c_str(), -1, 06755) == 0, "store virtual special bits");
+  struct stat by_name{}, by_fd{};
+  if (stat(name.c_str(), &by_name) || fstat(fd, &by_fd)) fatal("stat sample");
+  check(!(by_name.st_mode & 07000), "host has no special permission bits");
+  darwin::apply_guest_mode(by_name, name.c_str(), -1);
+  darwin::apply_guest_mode(by_fd, nullptr, fd);
+  check((by_name.st_mode & 07777) == 06755 && by_name.st_mode == by_fd.st_mode,
+        "exec and descriptor lookups agree on the guest mode under /usr");
+  check(by_name.st_uid == 123 && by_name.st_gid == 456, "virtual owner survives mode lookup");
+  check(darwin::set_guest_mode(nullptr, fd, 0755) == 0, "clear guest special bits");
+  if (stat(name.c_str(), &by_name)) fatal("stat after change");
+  darwin::apply_guest_mode(by_name, name.c_str(), -1);
+  check((by_name.st_mode & 07777) == 0755, "cleared bits stay clear at exec");
+  close(fd);
+  unlink(name.c_str());
+  rmdir(usr.c_str());
+  rmdir(root.c_str());
 }
 
 int main() {
@@ -149,6 +182,7 @@ int main() {
   unlink(other);
   close(fd);
   unlink(path);
+  check_system_mode(dir);
   if (failures) {
     printf("%d checks failed\n", failures);
     return 1;
