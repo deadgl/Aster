@@ -10,7 +10,7 @@ permissions:
   contents: read
 concurrency:
   group: aster-apk-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 env:
   RVG_COMMITTED_METALLIBS: 1
   NDK_VERSION: 29.0.14206865
@@ -215,6 +215,8 @@ jobs:
           mkdir -p build/gpu-tests
           javac --release 8 -Xlint:-options -cp "$CP" -d build/gpu-tests tests/android/GpuDriverTest.java
           java -cp "build/gpu-tests:$CP" io.github.deadgl.aster.GpuDriverTest
+          javac --release 8 -Xlint:-options -cp "$CP" -d build/gpu-tests tests/host/RootlessApkTest.java
+          java -cp "build/gpu-tests:$CP" io.github.deadgl.aster.RootlessApkTest build/apk/idroid.apk "$RUNNER_TEMP/aster-rootless-test"
           mkdir out
           cp build/apk/idroid.apk out/Aster-arm64.apk
           cp build/oneos/aster-probe out/aster-probe

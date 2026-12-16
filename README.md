@@ -1,204 +1,60 @@
-<p align="center">
-  <img src="assets/idroid-logo.svg" alt="iDroid" width="96" height="96">
-</p>
+<img src="assets/aster.svg" width="76" alt="Aster">
 
-<h1 align="center">iDroid</h1>
+# Aster for Android
 
-<p align="center">
-  Run unmodified iOS natively on Android, inside an ordinary app.<br>
-  No flashing. No root. No CPU emulation.
-</p>
+[Installation and recovery in Portuguese](docs/Instalacao-PT-BR.md) · [ARM64 builds](https://github.com/deadgl/Aster/actions/workflows/apk.yml) · [Test runs](https://github.com/deadgl/Aster/actions/workflows/test.yml) · [Hardware probe](oneos/README.md) · [Credits](CREDITS-ASTER.md)
 
-<p align="center">
-  <a href="https://idroid.run/">Website</a> ·
-  <a href="https://github.com/tiann/iDroid/releases/latest">Download APK</a> ·
-  <a href="https://youtube.com/shorts/Af5EwiU-crM">Demo Video</a> ·
-  <a href="KNOWN-ISSUES.md">Known Issues</a> ·
-  <a href="https://github.com/tiann/iDroid/discussions">Discussions</a>
-</p>
+Aster runs iOS userspace in an ordinary ARM64 Android app. It builds on [tiann/iDroid at a43e7b6](https://github.com/tiann/iDroid/commit/a43e7b61d5d9887d4adc6b1aa4fcf0483c2f82da). Aster has its own launcher and application ID, `io.github.deadgl.aster`. It installs alongside the upstream app and SukiDroid. Android does not share their data. The interface defaults to English.
 
----
+**Use App Mode.** The Android app never requests root. Aster has no service at boot that takes over the display. The experimental Direct KMS entry opens a read-only report. No live handoff to or from One UI is available in this build.
 
-iDroid runs an unmodified iOS system on Android — up to the Home Screen and apps — natively
-on your phone's arm64 CPU, inside an ordinary app, without root or flashing. There is no CPU
-emulation and no hypervisor: a small program, `ikernel`, stands in for Apple's XNU kernel.
+## Install and check the baseline
 
-> **Work in progress.** Expect rough edges and missing features. iDroid contains no Apple
-> software: the app downloads the firmware directly from Apple's servers onto your device.
+1. Open the most recent successful **Aster ARM64** workflow on `main`. Download its **Aster-arm64** artifact while signed into GitHub. Unzip it. The checksum, source revision, APK and separate diagnostic binary are inside.
+2. Check the files with `sha256sum -c SHA256SUMS` or compare the output of `Get-FileHash .\Aster-arm64.apk` in PowerShell. The expected SHA-256 certificate fingerprint is in [scripts/aster-cert.sha256](scripts/aster-cert.sha256). Use Android SDK `apksigner verify --print-certs Aster-arm64.apk` to check the APK's signer.
+3. Install the APK on a compatible ARM64 phone. Open **Aster**, select iPhone and follow the device, storage and firmware checks. The target is iPhone 14, iOS 27.2.1 (24B156). Setup obtains the required files directly from Apple, subject to Apple's terms. Neither the APK nor the repository includes an IPSW. Budget about 50 GB free for setup and additional room for a second guest filesystem if you plan to create a rootful profile.
+4. Start the unmodified guest first. Keep Aster open until the Home Screen appears. Verify input, sound and networking, then stop iOS before changing profiles. Long-press the Android launcher icon and select **Settings** to reach recovery even when iOS cannot boot.
 
-## Demo
+## Settings
 
-<p align="center">
-  <a href="https://youtube.com/shorts/Af5EwiU-crM">
-    <img src="https://img.youtube.com/vi/Af5EwiU-crM/maxresdefault.jpg" alt="iOS 27.2 running on Android in an ordinary app" width="600">
-  </a>
-</p>
-
-<p align="center">
-  <a href="https://youtube.com/shorts/Af5EwiU-crM">Watch on YouTube Shorts: iOS 27.2 running on Android in an ordinary app</a>
-  · Interactive preview at <a href="https://idroid.run/">idroid.run</a>
-</p>
-
-## What it can do
-
-- **Ordinary app, no flashing or root.** Your Android system and data stay untouched.
-  Switching away keeps iOS running in the background; force-stopping or uninstalling the app
-  shuts it down cleanly.
-- **Native speed.** iOS code runs directly on your phone's CPU with no instruction
-  translation. After initial setup, iOS boots to the Home Screen in under a minute.
-- **Hardware-accelerated graphics (up to 120 FPS).** Metal runs on your phone's GPU via
-  Vulkan at up to your screen's refresh rate. Devices without a supported GPU are not
-  supported; CPU rendering can be chosen there, and is slow.
-- **Full-screen touch, gestures, keys, and sound.** Displays edge-to-edge around camera
-  cutouts, supports iOS edge swipes (Home, Control Center) and Android volume keys, and
-  plays iOS audio through your speaker.
-- **Internet access.** iOS apps share your Android device's outbound network connection,
-  while internal listening services stay confined to loopback.
-- **Install `.ipa` apps.** Share an `.ipa` file to iDroid or open it with *"Install in
-  iOS"* to install unencrypted builds onto the Home Screen. (App Store downloads are
-  encrypted and will not run.) The same installer accepts IPA-format `.tipa` files.
-  For downloads inside iOS, install **iDroid Assistant** in Android settings
-  within iDroid, then share a file from Files to iDroid and confirm in iOS.
-  This does not provide TrollStore privileges.
-- **Browse an Android folder in Files (experimental).** Choose *Shared Android folder*
-  in iDroid settings and grant read access to one folder. In the iOS assistant, tap
-  *Connect or refresh Android folder*, then enable *iDroid* in *Files → Browse → … → Edit*.
-  Update the assistant in iDroid settings after upgrading the bundled provider.
-  Refresh from the assistant after changes. Stopping sharing blocks new reads but
-  does not erase copies already downloaded to iOS.
-
-## How it works
-
-Android phones and iPhones share the arm64 architecture, so iDroid replaces only the kernel:
-
-- **`ikernel` plays XNU.** Every system call iOS makes is intercepted via `seccomp` and
-  answered by `ikernel` (BSD calls, Mach IPC, IOKit, and more).
-- **Real processes.** Each iOS process runs as a Linux process inside the app's sandbox,
-  sharing kernel state through shared memory.
-- **Metal on your GPU.** On supported GPUs, Metal is translated to Vulkan through
-  [reims-vgpu](https://github.com/steelbrain/reims-vgpu) and `metal2vulkan`, with CPU
-  rendering as fallback.
-- **Hardware described, not emulated.** The display, touch, volume keys, speaker, and motion
-  sensors (accelerometer, gyroscope, magnetometer, with device motion and which way up the
-  phone is held, so the screen turns with it) are exposed directly to iOS as its own devices.
-
-For technical details, see [docs/architecture.md](docs/architecture.md) and
-[gpu/README.md](gpu/README.md).
-
-## Requirements
-
-The in-app setup guide checks your device automatically. See
-[KNOWN-ISSUES.md](KNOWN-ISSUES.md) for current device and GPU compatibility.
-
-| Requirement | Details |
+| Section | How to use it |
 | --- | --- |
-| **Processor** | arm64 with LSE atomics |
-| **Kernel** | Linux 4.19+ without pointer authentication. With it, Linux 5.13+ or a kernel with PAC key control backported (e.g. Android 5.10 GKI). |
-| **Memory** | 6 GB RAM for iOS, 8 GB recommended. Support for 4 GB is experimental. Enable memory expansion if available. |
-| **Free storage** | 50 GB free (less when using a local IPSW file) |
-| **GPU** | Android 11 or later and a supported GPU ([KNOWN-ISSUES.md](KNOWN-ISSUES.md#gpu)). Other devices are not supported: iOS starts there only once you choose CPU rendering, which is slow. |
-| **Firmware** | iOS 27.2.1 for iPhone 14, downloaded from Apple's servers during setup (Apple's software, under Apple's license; complying with that license is up to you) |
+| Execution Mode | App Mode is active. Direct KMS Mode stays locked. |
+| Jailbreak | Create, restore or resume the iPhone's rootful copy. Rootless Sileo is a separate option on a compatible iOS guest. |
+| Tweak Injection | Off by default. Requires a matching, user-installed guest loader and compatible packages. Detecting a loader file does not prove a tweak loaded. |
+| Shared Folder | Install **Aster Assistant**, choose **Shared Android folder** and grant read access to one directory. In the guest tap **Connect or refresh Android folder** and enable Aster in **Files → Browse → … → Edit**. The provider can also appear as Android. |
+| Display | Choose point width and a 2×, 3× or automatic scale. Pixel-perfect display centers a 1:1 image where it fits. At a 1440 × 3120 host aspect ratio, 480 pt at 3× targets 1440 × 3120. |
+| GPU Renderer | Start with Auto. Try the system Vulkan driver or the bundled Mesa Turnip where supported. Refresh limits of 30, 60, 90 or 120 Hz are requests, subject to the Android display mode. |
+| Hardware Diagnostics | Inspect visible modes, battery, kernel and native hardware inventory. Permission denied is a valid result. |
+| Recovery | **Start in safe mode** requests one CPU-rendered iPhone boot without managed tweaks, rootful startup jobs or custom boot arguments. |
+| Logs | Read the profile operation log and rootful startup log separately. Redact personal data before sharing. |
 
-## Getting started
+The folder bridge is **read-only from iOS**. Refresh the provider after Android changes. **Stop sharing** revokes new reads. Copies already downloaded to the guest remain there. Avoid sharing the folder that contains your signing key or any private backups.
 
-1. Download the latest `iDroid-*.apk` from
-   [Releases](https://github.com/tiann/iDroid/releases/latest), install it, and open it.
-   Untested builds of the latest code, made at every change, are the
-   [beta](https://github.com/tiann/iDroid/releases/tag/beta) pre-release; turn on
-   **Settings → Beta builds** to be offered them in the app.
-2. Follow the first-run setup guide:
-   - **Check device:** checks processor, kernel, memory, storage, and GPU.
-   - **Allow processes:** lifts Android's child-process ("phantom process") limit
-     (Developer options on Android 13+, ADB on Android 12) and allows background running.
-   - **Get firmware:** downloads the required firmware (~11 GB, resumable) from Apple's
-     servers, or lets you pick a local IPSW file already on your phone.
-   - **Prepare:** unpacks and prepares the firmware on the phone (about two minutes).
-3. **Boot iOS.** The first boot takes a few minutes at the Apple logo, like setting up a
-   newly restored iPhone. Later boots take under a minute and go straight to the Home Screen
-   (there is no lock screen, and the side button does not lock).
+## Guest profiles
 
-### Running in Docker
+Rootful means writable paths in the guest filesystem. Guest processes still run under Aster's Android UID. Only install packages you trust. Applications, data and changes made inside the two guest filesystems diverge. They share the same Android sandbox, Aster settings and approved Android folder. This arrangement is designed to prevent package file collisions, not to sandbox hostile code.
 
-You can also run iDroid on an `arm64` Linux host (Linux 5.13+) or an Apple Silicon Mac
-(via OrbStack, Docker Desktop, or Colima) with at least 8 GB of RAM available to Docker
-(on macOS, allocate at least 8 GB to the Docker VM) and ~40 GB free disk:
+1. To use both profiles, start with a plain iPhone and choose **Jailbreak → Create rootful profile** first. Choose APT and dpkg alone, Sileo, Zebra, MTerminal or the combined queue. Set a unique guest password. It is staged inside the private profile until the first successful guest password change. Keep Aster open while the filesystem is copied.
+2. The installer checks the Procursus 1700 digest, copies the guest, preserves guest modes and owners, registers launchd jobs and switches the two directories with an atomic exchange. A failed copy cannot activate an incomplete tree. The next normal boot runs the guest's initialization and APT queue. Check **Logs → Rootful startup log** for actual results. Queued packages are retried after failures.
+3. Choose **Restore original profile** to park the rootful system. **Resume rootful profile** swaps it back. **Delete offline rootful profile** permanently deletes the parked copy, including everything saved there. Back up your data before deleting a profile or clearing app storage.
+4. For rootless use **Sileo and rootless bootstrap** on the original profile after restoring it, or on the iPad guest. The rootless bootstrap lives under `/var/jb`. Turning it off leaves the package files intact. Disable it before resuming rootful. Aster refuses to clone an existing rootless tree into a new rootful profile.
 
-```sh
-docker run --rm -it \
-  --platform linux/arm64 \
-  --security-opt seccomp=unconfined \
-  -p 127.0.0.1:8080:8080 \
-  -v idroid-data:/data \
-  ghcr.io/tiann/idroid:latest
-```
+Aster checks the suite's declared architecture. Procursus 1700 rootful uses `iphoneos-arm` and 1900 rootless uses `iphoneos-arm64`. Neither label changes the Android ARM64 ABI. Do not force dependencies or change package architecture fields. Sileo 2.5.1 is bundled with the opt-in rootless archive. Rootful managers and MTerminal depend on the live package repository.
 
-The image contains no Apple firmware: on first start, it downloads the required iOS
-firmware (~11 GB) from Apple's servers into the `idroid-data` volume and prepares the
-rootfs; subsequent runs reuse that volume. Once booted, open http://127.0.0.1:8080 for the
-interactive web viewer. See [Dockerfile](Dockerfile) and
-[docker-compose.yml](docker-compose.yml) to build locally or mount optional guest
-components.
+## Recovery and limits
 
-### Troubleshooting & bug reports
+- Rootful startup and guest tweak loading are independent. An installed profile is insufficient evidence that injection works. Aster checks for TweakInject or an ElleKit-compatible loader. None is preinstalled. Two qualifying early SpringBoard crashes with managed loading requested trigger a recovery attempt in the same guest session. If the guest loops, turn off injection in Android settings, start in safe mode and remove the last suspect package or restore the original profile.
+- Flex 3, FLEXing, PrisonFLEX and Filza have no compatibility guarantee with this iOS version. APT dependency resolution alone cannot establish runtime support. No Apple-protected application or third-party tweak is supplied.
+- The GPU driver, folder provider, package UIs, tweak recovery and the S24 Ultra panel/input stack still need physical validation. See [hardware limitations](oneos/README.md) and [inherited limitations](KNOWN-ISSUES.md). A successful build only validates the checks shown in its jobs.
+- Updates are published as Actions artifacts for 30 days. Install a newer build over the existing one with the same signing certificate. Do not uninstall to work around signature errors. The in-app release checker needs a separately published GitHub release.
 
-Read [KNOWN-ISSUES.md](KNOWN-ISSUES.md) before opening an issue. To share logs for a bug
-report, long-press iDroid's icon → **Settings** → **Share logs** right after the problem
-(before reopening the app, as each boot overwrites the log) and attach the ZIP to a
-[bug report](https://github.com/tiann/iDroid/issues/new/choose).
+## Build and test
 
-## Documentation
+[apk.yml](.github/workflows/apk.yml) builds guest helpers and Metal bundles on Xcode 27.2, reims-vgpu and metal2vulkan with Rust, Mesa Turnip and libadrenotools, then ikernel, fwprep, the native diagnostics and the three experimental OneOS programs. The signed APK carries only the read-only probe from OneOS. The build fails if a required APK component or the expected signer is missing.
 
-Want to build iDroid from source, inspect how it works, or contribute?
+The release workflow reads the repository secret `ANDROID_KEYSTORE` only for signing on `main`. Keep an offline private backup. The stored value is a base64-encoded PKCS#12 file with alias `aster`. Treat the entire file as a private key. A fork needs its own certificate fingerprint and key. Local builds default to a development key in the ignored build directory. See [building Aster](docs/Aster-build.md).
 
-| Document | Contents |
-| --- | --- |
-| [docs/building.md](docs/building.md) | Building from source, deploying from a computer, and host-side firmware setup |
-| [docs/development.md](docs/development.md) | Running tests, `ikernel` options, remote panel/audio tools, and debugging |
-| [docs/architecture.md](docs/architecture.md) | System internals, Android app details, host links, and repository layout |
-| [gpu/README.md](gpu/README.md) | Hardware rendering, GPU build, tests, and frame-rate benchmarks |
-| [docs/gpu/README.md](docs/gpu/README.md) | GPU engineering notes and driver workarounds |
-| [KNOWN-ISSUES.md](KNOWN-ISSUES.md) | Known issues, device requirements, and GPU support status |
-| [CONTRIBUTING.md](CONTRIBUTING.md) | Licensing rules, DCO sign-off, and clean-room policy |
+[Aster checks](.github/workflows/aster-checks.yml) exercises a real bootstrap in a synthetic root. [Test](.github/workflows/test.yml) runs the Java, Go, script, ARM64 host, guest and ABI suites. Its disposable iPhone test also checks the rootful profile, shell, dpkg and APT. No firmware is uploaded or cached.
 
-## Legal
-
-iDroid is an independent project, not affiliated with or endorsed by Apple or Google.
-iOS and iPhone are trademarks of Apple Inc.; Android is a trademark of Google LLC.
-
-This repository contains no firmware and no code of Apple's. `kernel/gen/` holds names of
-system calls and MIG routines taken from the tables in Apple's open-source XNU;
-`gpu/bundle/compat/` declares a few calls and records as those sources give them, and names
-one class of the firmware's IOGPU framework, for the link.
-
-The Android robot in the app's icon and boot picture is reproduced or modified from work
-created and shared by Google and used according to terms described in the
-[Creative Commons 3.0 Attribution License](https://creativecommons.org/licenses/by/3.0/).
-The apple is the project's own drawing.
-
-## License
-
-Copyright (C) 2026 the iDroid authors (each commit's author, in the git history).
-
-iDroid is free software: you can redistribute it and/or modify it under the terms of the
-GNU General Public License as published by the Free Software Foundation, either version 3
-of the License, or (at your option) any later version ([LICENSE](LICENSE)). It is
-distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the
-implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. Each source file
-names its license on its first line (`SPDX-License-Identifier`).
-
-As section 7(e) of the GPL allows, the license grants no rights under trademark law to the
-name "iDroid" or to the project's picture: a changed version takes a name and an icon of its
-own ([TRADEMARKS.md](TRADEMARKS.md)).
-
-Other people's work in the repository and in the app stays under its own license:
-
-- `gpu/patches/` holds changes to `reims-vgpu` and `metal2vulkan`, which are their authors'
-  under the GNU GPL (version 2 or later) or LGPL (version 3 or later); the patches, and
-  `gpu/bundle/compat/` that the bundle's build uses, carry those licenses
-  (`GPL-2.0-or-later OR LGPL-3.0-or-later`). The app carries the two built from their
-  sources at the commits `gpu/sources.lock` pins, with these patches.
-- `tools/fwprep/aea/` is blacktop's, under the MIT license
-  ([its LICENSE](tools/fwprep/aea/LICENSE)).
-
-Contributions are under the license of the files they change, signed off under the
-Developer Certificate of Origin: [CONTRIBUTING.md](CONTRIBUTING.md).
+[GPL-3.0-or-later](LICENSE) · [Third-party notices](CREDITS-ASTER.md) · [Trademarks](TRADEMARKS.md) · [Original upstream documentation](README-upstream.md)

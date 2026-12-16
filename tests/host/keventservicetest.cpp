@@ -156,6 +156,8 @@ uint32_t g_log_mask;
 void logf(const char*, ...) {}
 ThreadHost* current_thread() { return nullptr; }
 namespace commpage { uint64_t absolute_time() { return 0; } }
+// The workloop suite supplies only Mach ports and user events. No ICMP fd is valid here.
+namespace trap { bool icmp_poll_err_is_readable(int) { std::abort(); } }
 namespace darwin { int err(int e) { return e; } }
 namespace proc {
 int32_t self_pid() { return 1; }

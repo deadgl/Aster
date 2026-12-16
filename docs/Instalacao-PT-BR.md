@@ -1,0 +1,65 @@
+# Aster no Galaxy S24 Ultra
+
+**Comece pelo App Mode.** O APK é independente do iDroid e do SukiDroid. O Android identifica o Aster como `io.github.deadgl.aster`. O menu começa em inglês. O idioma do iOS pode seguir o do Android. O Aster não pede root do Android para rodar o guest.
+
+## Instalar ou atualizar
+
+1. Entre no GitHub e abra [Aster ARM64](https://github.com/deadgl/Aster/actions/workflows/apk.yml). Escolha uma execução concluída com sucesso em `main`. Em **Artifacts**, baixe **Aster-arm64** e extraia o ZIP. O pacote contém `Aster-arm64.apk`, `aster-probe`, `SHA256SUMS` e `commit.txt`.
+2. Compare o hash do APK com o de `SHA256SUMS`. No Windows, use `Get-FileHash .\Aster-arm64.apk`. No Termux, use `sha256sum -c SHA256SUMS` na pasta extraída. A impressão digital do certificado fica em [aster-cert.sha256](../scripts/aster-cert.sha256).
+3. Abra o APK. Se o Android pedir, permita a instalação pelo gerenciador de arquivos escolhido. Revogue essa permissão ao terminar. Para atualizar, instale por cima da versão anterior. Se aparecer conflito de assinatura, confira o certificado antes de fazer qualquer alteração. Desinstalar ou limpar os dados do Aster apaga os perfis.
+4. Abra **Aster**, selecione **iPhone** e siga as verificações iniciais. A base usa iOS 27.2.1, modelo iPhone 14. O assistente obtém os componentes necessários dos servidores da Apple. Respeite a licença aplicável. Reserve cerca de 50 GB livres para a preparação inicial e espaço extra para uma segunda cópia do sistema e dos dados se usar rootful.
+5. Mantenha o Aster aberto e a tela ligada durante o primeiro boot. Antes de instalar pacotes, confira a tela inicial, o toque, o som e a rede. Abra as configurações do Android do Aster pelo atalho **Settings**, mantendo o ícone do Aster pressionado na tela inicial.
+
+## Ajustar a tela e a GPU
+
+Comece com **GPU Renderer → Auto** e a resolução padrão. Se a tela estiver em QHD+ com proporção 1440 × 3120, **Display → Interface size → 480 pt** e **Rendering quality → 3×** solicitam esse tamanho no guest. A opção **Pixel-perfect display** centraliza a imagem quando ela cabe. Uma escala menor reduz o uso de memória e GPU.
+
+Use **Refresh rate** para escolher Auto, 30, 60, 90 ou 120 Hz. O Android pode limitar a frequência. A taxa solicitada não garante o mesmo número de quadros por segundo. O driver do sistema e o Mesa Turnip precisam passar na verificação de GPU. Nunca desative as proteções térmicas.
+
+## Conectar a pasta do Android
+
+1. Crie uma pasta de teste com um arquivo simples e sem dados pessoais.
+2. Em **Shared Folder → Aster Assistant**, instale ou atualize o assistente no iOS. Em **Shared Android folder → Choose folder**, selecione apenas a pasta de teste.
+3. No iOS, abra o Aster e toque em **Connect or refresh Android folder**. Em **Files → Browse → … → Edit**, ative a localização Aster. A extensão também pode aparecer como Android.
+4. Abra o arquivo no iOS. Altere-o no Android e atualize a conexão no assistente. Para encerrar o acesso, use **Stop sharing** no Android.
+
+O acesso à pasta é somente para leitura no iOS. Arquivos já copiados para o guest continuam lá. A autorização da pasta é uma configuração do aplicativo e pode valer para os dois perfis do iPhone. Nunca compartilhe a pasta que contém a chave de assinatura.
+
+## Preparar o perfil rootful
+
+Se quiser testar os dois modos, **crie primeiro o rootful** em um iPhone sem rootless. A cópia contém o sistema inteiro, inclusive dados do iPhone naquele momento. As mudanças nos perfis seguem separadas.
+
+1. Salve o trabalho no guest. Entre em **Jailbreak → Create rootful profile**. Escolha **APT + DPKG**, um dos gerenciadores, **MTerminal** ou **Sileo + Zebra + MTerminal**.
+2. Escolha uma senha exclusiva do terminal do guest, com pelo menos oito caracteres. A senha fica na fila privada do perfil até o guest aplicá-la. Use uma senha diferente das suas contas.
+3. Aguarde a cópia e a preparação do Procursus 1700. Aster verifica o SHA-256 do arquivo antes de instalar. Se a cópia ou a troca atômica falhar, o aplicativo preserva o sistema anterior. A operação pode levar vários minutos.
+4. Abra o Aster normalmente. O serviço do launchd executa a preparação e tenta instalar a fila. Em **Logs**, confira **Profile operation log** para a cópia e **Rootful startup log** para os resultados dentro do iOS. **Queue packages** mostra os itens pendentes.
+5. Se o terminal estiver instalado, verifique `dpkg --print-architecture`, `dpkg --audit` e `apt-get check` dentro do iOS. Um aplicativo aparecer na tela inicial não comprova que todas as dependências funcionam.
+
+**Restore original profile** estaciona a cópia rootful e recupera o sistema original. **Resume rootful profile** volta à cópia com injeção desligada. **Delete offline rootful profile** apaga definitivamente a cópia rootful e seus dados. Só use essa ação depois de exportar o que precisa guardar.
+
+## Alternar para rootless
+
+No sistema original restaurado, habilite **Jailbreak → Sileo and rootless bootstrap** e reinicie o guest. O ambiente rootless usa Procursus 1900 em `/var/jb`. Também é possível usar o guest iPad separadamente. Desligue a opção antes de retomar o rootful. O desligamento mantém os pacotes. Se instalar o rootless primeiro, o Aster recusa criar um rootful a partir desse sistema para evitar misturar os dois.
+
+## Tweak Injection e recuperação
+
+O acesso rootful, o gerenciador de pacotes e a injeção são verificações independentes. Inicialmente, deixe **Tweak Injection** desligado. Aster procura um carregador compatível com TweakInject ou ElleKit no perfil ativo. Não há carregador incluído. O aviso de arquivo detectado apenas indica que ele está presente.
+
+| Ambiente | Arquitetura do pacote |
+| --- | --- |
+| Rootful Procursus 1700 | `iphoneos-arm` |
+| Rootless Procursus 1900 | `iphoneos-arm64` |
+
+Confira a versão do iOS, a arquitetura, as dependências e a origem do pacote. Não force a instalação. Flex 3, FLEXing, PrisonFLEX e Filza ainda precisam de validação individual no iOS 27. Se houver um problema, desative a injeção nas configurações do Android. Abra **Recovery → Start in safe mode** para um boot de diagnóstico do iPhone com renderização por CPU. Remova o último pacote suspeito quando o gerenciador estiver disponível ou volte ao perfil original.
+
+Após duas falhas precoces do SpringBoard em condições previstas, o kernel tenta reiniciá-lo sem a injeção gerenciada. Esse mecanismo não cobre todo tipo de travamento e não desfaz alterações nos arquivos do guest.
+
+## Diagnóstico do S24 Ultra
+
+Use **Hardware Diagnostics → Inspect hardware**. A entrada **Execution Mode → Direct KMS Mode** também abre esse diagnóstico. Se aparecer `Permission denied`, mantenha as proteções do Android ativas. O [guia do diagnóstico independente](../oneos/README.md) explica o teste opcional dos botões e a verificação do namespace privado.
+
+O modo direto está bloqueado. Os componentes nativos foram adaptados para descobrir recursos em tempo de execução. Ainda faltam a transferência da tela, a conexão completa ao guest e a restauração comprovada da One UI. O ensaio dos dois botões só interrompe um processo de teste. Nenhuma dessas etapas exige desbloquear o bootloader ou alterar as partições do aparelho.
+
+## O que registrar no primeiro teste físico
+
+Anote o commit, o modo de tela e o driver usado. Confira primeiro o boot limpo, depois a pasta compartilhada e o perfil rootful. Teste a restauração antes de acrescentar o rootless. Guarde o resultado de cada etapa separadamente. Para compartilhar logs, remova nomes pessoais, identificadores, endereços de rede, caminhos privados e senhas. Nunca envie o arquivo da chave de assinatura.
