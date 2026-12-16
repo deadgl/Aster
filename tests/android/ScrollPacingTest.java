@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-package dev.idroid.panel;
+package io.github.deadgl.aster;
 
 public final class ScrollPacingTest {
     public static void main(String[] args) {

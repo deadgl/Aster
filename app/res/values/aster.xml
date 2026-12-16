@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="aster_mode">Execution Mode</string>
+    <string name="aster_app">App Mode</string>
+    <string name="aster_app_help">Active · Runs inside Android without root</string>
+    <string name="aster_direct">Direct KMS Mode</string>
+    <string name="aster_locked">Experimental · Locked until display handoff and hardware recovery are verified. Tap for diagnostics.</string>
+    <string name="aster_jb">Jailbreak</string>
+    <string name="aster_install">Create rootful profile</string>
+    <string name="aster_copy">This stops iOS and copies the entire phone guest. Allow enough space for a second system and its data. The original stays offline. Changes in one profile do not sync to the other. Procursus downloads over HTTPS and is verified before use. No SSH server is included.</string>
+    <string name="aster_warning">Use only packages you trust. Scripts run inside the guest and can change its files. Package installation is attempted on the next normal boot.</string>
+    <string name="aster_password">Set a private terminal password (8+ characters)</string>
+    <string name="aster_password_error">Use at least eight characters on one line.</string>
+    <string name="aster_change_password">Change guest terminal password</string>
+    <string name="aster_queue">Queue packages</string>
+    <string name="aster_pending">Waiting for the next guest boot · %1$s</string>
+    <string name="aster_rootful">Rootful · Procursus 1700 · iphoneos-arm</string>
+    <string name="aster_restore">Restore original profile</string>
+    <string name="aster_restore_help">Stop iOS and return to the original system. The rootful copy will stay offline.</string>
+    <string name="aster_resume">Resume rootful profile</string>
+    <string name="aster_resume_help">Stop iOS and switch to the separate rootful system. Injection will be off.</string>
+    <string name="aster_discard">Delete offline rootful profile</string>
+    <string name="aster_discard_help">Permanently erase the offline rootful system and all changes made inside it. This cannot be undone.</string>
+    <string name="aster_conflict">Create the rootful copy before installing rootless on this phone. An existing rootless tree cannot be copied into a rootful profile. You can also use rootless on the iPad.</string>
+    <string name="aster_tweak">Tweak Injection</string>
+    <string name="aster_no_loader">No compatible injector detected. Install a matching guest package to use injection. A switch alone cannot load tweaks.</string>
+    <string name="aster_loader">Injector file found. Loading and iOS compatibility have not been verified.</string>
+    <string name="aster_tweak_off">Off · Activate a package profile first</string>
+    <string name="aster_shared">Shared Folder</string>
+    <string name="aster_display">Display</string>
+    <string name="aster_gpu">GPU Renderer</string>
+    <string name="aster_hardware">Hardware Diagnostics</string>
+    <string name="aster_probe">Inspect hardware</string>
+    <string name="aster_readonly">Read-only · No root or display changes</string>
+    <string name="aster_recovery">Recovery</string>
+    <string name="aster_logs">Logs</string>
+    <string name="aster_log">Rootful startup log</string>
+    <string name="aster_fwlog">Profile operation log</string>
+    <string name="aster_empty">No log yet</string>
+    <string name="aster_120">Up to 120 Hz</string>
+    <string name="aster_90">Up to 90 Hz</string>
+    <string name="aster_busy">A profile operation is in progress. Keep Aster open.</string>
+    <string name="aster_done">Profile updated. Open Aster to boot the guest. Check the startup log for package results.</string>
+    <string name="jailbreak_step_off">Stopping iOS…</string>
+    <string name="jailbreak_step_download">Downloading Procursus…</string>
+    <string name="jailbreak_step_copy">Copying the iOS profile…</string>
+    <string name="jailbreak_step_unpack">Installing Procursus…</string>
+    <string name="jailbreak_phone_only">Select the iPhone first.</string>
+    <string name="jailbreak_no_firmware">Complete iPhone setup before creating a profile.</string>
+</resources>

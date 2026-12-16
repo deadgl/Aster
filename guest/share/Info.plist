@@ -2,7 +2,7 @@
 <plist version="1.0"><dict>
   <key>CFBundleIdentifier</key><string>dev.idroid.install</string>
   <key>CFBundleExecutable</key><string>Install</string>
-  <key>CFBundleName</key><string>iDroid</string>
+  <key>CFBundleName</key><string>Aster</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleVersion</key><string>15</string>
   <key>CFBundleShortVersionString</key><string>1.0</string>

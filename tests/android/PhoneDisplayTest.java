@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-package dev.idroid.panel;
+package io.github.deadgl.aster;
 
 public final class PhoneDisplayTest {
     public static void main(String[] args) throws Exception {
@@ -41,6 +41,8 @@ public final class PhoneDisplayTest {
             stock.effective(java.util.Arrays.asList("--phone-display", "123x456@2"));
             throw new AssertionError();
         } catch (IllegalArgumentException expected) { }
+        if (!new PhoneDisplay(480,3,false,1440,3120).spec().equals("1440x3120@3"))
+            throw new AssertionError("S24 Ultra native aspect");
         for (int w : PhoneDisplay.WIDTHS) {
             for (int side : new int[]{2600, 2670, 2800, 2801}) {
                 PhoneDisplay other = new PhoneDisplay(w, 3, false, 1200, side);

@@ -15,6 +15,10 @@ rm -rf "$O/idroid-installd.dSYM"
 codesign -f -s - --entitlements guest/installer/entitlements.plist "$O/idroid-installd" 2>/dev/null
 ls -l "$O/idroid-installd"
 
+xcrun -sdk iphoneos clang -arch arm64e -miphoneos-version-min=27.0 -O1 -Wall   guest/installer/idroid-pkgclient.c -o "$O/idroid-pkgclient"
+codesign -f -s - "$O/idroid-pkgclient" 2>/dev/null
+ls -l "$O/idroid-pkgclient"
+
 # Package the Maps widget adapter with the other files staged in /usr/libexec.
 xcrun -sdk iphoneos clang -arch arm64e -miphoneos-version-min=27.0 -Os -fobjc-arc -Wall \
   -dynamiclib -install_name /usr/libexec/idroid-map-snapshot.dylib -framework Foundation \
@@ -28,11 +32,7 @@ cp guest/share/Info.plist "$app/"
 icon="$O/AppIcon.icon"
 mkdir -p "$icon/Assets"
 cp guest/share/icon.json "$icon/"
-sed -e '/^<rect /d' -e 's/width="400" height="400"/width="1024" height="1024"/' \
-  -e 's/viewBox="-200 -200 400 400"/viewBox="-146 -146 292 292"/' \
-  site/idroid-logo.svg > "$O/Logo.svg"
-sed '/#F5F5F7/d' "$O/Logo.svg" > "$icon/Assets/Robot.svg"
-sed '/#3DDC84/d' "$O/Logo.svg" > "$icon/Assets/Details.svg"
+cp guest/share/Aster.svg guest/share/Core.svg "$icon/Assets/"
 xcrun actool "$icon" --compile "$app" --platform iphoneos --minimum-deployment-target 26.0 \
   --target-device iphone --target-device ipad --app-icon AppIcon \
   --output-partial-info-plist "$O/icons.plist"

@@ -54,6 +54,8 @@ func main() {
 		err = jobCmd(os.Args[2:])
 	case "locale":
 		err = localeCmd(os.Args[2:])
+	case "jailbreak":
+		err = jailbreakCmd(os.Args[2:])
 	case "wifi":
 		err = wifiCmd(os.Args[2:])
 	default:
@@ -76,7 +78,8 @@ func usage() {
        fwprep registry DEVICETREE OUT.bin
        fwprep registry -root DIR [DEVICETREE]
        fwprep data -root DIR -ikernel PATH [-lockscreen]
-       fwprep job -root DIR
+       fwprep job -root DIR [-safe]
+       fwprep jailbreak -root DIR [-bootstrap FILE.tar.zst] [-packages LIST] [-password FILE] [-remove|-status]
        fwprep locale -root DIR [-locale L] [-languages A,B] [-hour24 yes|no] [-dark yes|no]
        fwprep wifi -root DIR [-remove]`)
 	os.Exit(2)

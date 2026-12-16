@@ -2,3 +2,9 @@
 /build/
 __pycache__/
 .DS_Store
+
+# Private APK signing files
+*.p12
+*.keystore
+*.jks
+*ANDROID_KEYSTORE*.txt

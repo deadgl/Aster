@@ -4,7 +4,7 @@
 # Builds the Android app (app/) into build/apk/idroid.apk with the SDK's command line
 # tools (no Gradle). The app carries ikernel (build/android/ikernel, scripts/build.sh) as
 # a native library: the one place in a package an app may execute a file from.
-# Debuggable, so that run-as can put the firmware into its data directory.
+# For local development only, set ASTER_DEBUG_FLAG=--debug-mode to allow run-as.
 set -e
 cd "$(dirname "$0")/.."
 SDK="${ANDROID_HOME:-$HOME/dev/env/android-sdk}"
@@ -19,7 +19,7 @@ O=build/apk
 # VERSION_CODE give them.
 if [ -z "$VERSION_NAME" ]; then
   VERSION_NAME="$(git describe --tags --match 'v[0-9]*' --dirty 2>/dev/null | sed 's/^v//')"
-  [ -n "$VERSION_NAME" ] || { VERSION_NAME=0.0-unknown; echo "build-apk.sh: no git tag: version $VERSION_NAME"; }
+  [ -n "$VERSION_NAME" ] || { VERSION_NAME="0.1-$(git rev-parse --short HEAD 2>/dev/null || echo local)"; }
 fi
 if [ -z "$VERSION_CODE" ]; then
   VERSION_CODE="$(git rev-list --count HEAD 2>/dev/null)"
@@ -41,7 +41,7 @@ APKSIGNER="$(tool "$BT/apksigner")"
 command -v zip >/dev/null || { echo "build-apk.sh: no zip: it packs the APK (install zip, or zip.exe on Windows)"; exit 1; }
 rm -rf "$O" && mkdir -p "$O/classes" "$O/dex" "$O/gen"
 "$BT/aapt2" compile --dir app/res -o "$O/res.zip"
-"$BT/aapt2" link --debug-mode -o "$O/base.apk" -I "$JAR" --manifest app/AndroidManifest.xml --java "$O/gen" \
+"$BT/aapt2" link ${ASTER_DEBUG_FLAG:-} -o "$O/base.apk" -I "$JAR" --manifest app/AndroidManifest.xml --java "$O/gen" \
   --version-code "$VERSION_CODE" --version-name "$VERSION_NAME" "$O/res.zip"
 javac --release 8 -Xlint:-options -cp "$JAR" -d "$O/classes" $(find app/src "$O/gen" -name '*.java')
 # d8 reads a file of its own arguments, which keeps the command line short: where the SDK's
@@ -52,6 +52,9 @@ find "$O/classes" -name '*.class' > "$O/dex-args.txt"
 (cd "$O/dex" && zip -q -j ../base.apk classes.dex)
 mkdir -p "$O/lib/arm64-v8a"
 cp build/android/ikernel "$O/lib/arm64-v8a/libikernel.so"
+scripts/build-kms.sh
+cp build/oneos/aster-probe "$O/lib/arm64-v8a/libasterprobe.so"
+(cd "$O" && zip -q base.apk lib/arm64-v8a/libasterprobe.so)
 # The display link's two native pieces: the app's library and the relay a host of another user
 # runs as the app's (tools/display-relay.c), a program named as a library so that it is unpacked.
 NDK="${ANDROID_NDK:-$SDK/ndk/29.0.14206865}"
@@ -161,8 +164,9 @@ else
 fi
 # GuestFiles installs the bundled daemons in /usr/libexec and registers their jobs.
 mkdir -p "$O/assets/daemons"
-for daemon in build/guest-installer/idroid-installd build/guest-installer/idroid-map-snapshot.dylib \
-              build/guest-installer/idroid-sensors.dylib build/guest-dns/idroid-dns build/guest-location/idroid-location; do
+for daemon in build/guest-installer/idroid-installd build/guest-installer/idroid-pkgclient \
+              build/guest-installer/idroid-map-snapshot.dylib build/guest-installer/idroid-sensors.dylib \
+              build/guest-dns/idroid-dns build/guest-location/idroid-location; do
   if [ -f "$daemon" ]; then
     cp "$daemon" "$O/assets/daemons/"
   else
@@ -182,14 +186,25 @@ if [ -d build/guest-installer/share ]; then
   cp -R build/guest-installer/share/Payload "$O/assets/share/"
   (cd "$O" && zip -q -r base.apk assets/share)
 fi
+# Opt-in rootless Procursus bootstrap (dpkg, apt, CLI tools) and Sileo (scripts/build-sileo.sh).
+if [ -f build/guest-sileo/jb.tar.gz ] && [ -f build/guest-installer/idroid-pkgclient ]; then
+  mkdir -p "$O/assets/sileo"
+  cp build/guest-sileo/jb.tar.gz "$O/assets/sileo/jb.tar.gz"
+  (cd "$O" && zip -q -0 base.apk assets/sileo/jb.tar.gz)
+else
+  echo "build-apk.sh: no build/guest-sileo/jb.tar.gz: Sileo and dpkg bootstrap unavailable"
+fi
 # The app's own license, for the settings' license page.
 mkdir -p "$O/assets" && cp LICENSE "$O/assets/LICENSE"
+cat CREDITS-ASTER.md >> "$O/assets/NOTICES.txt"
+(cd "$O" && zip -q base.apk assets/NOTICES.txt)
 (cd "$O" && zip -q base.apk assets/LICENSE)
 "$BT/zipalign" -f 4 "$O/base.apk" "$O/aligned.apk"
 # One signing key for every build, so a new build installs over the last one.
-KS=build/debug.keystore
+KS="${ASTER_KEYSTORE:-build/aster.p12}"
 [ -f "$KS" ] || keytool -genkeypair -keystore "$KS" -storepass android -keypass android -alias debug -keyalg RSA \
-  -keysize 2048 -validity 10000 -dname "CN=iDroid debug" >/dev/null 2>&1
+  -keysize 2048 -validity 10000 -dname "CN=Aster local" >/dev/null 2>&1
 "$APKSIGNER" sign --ks "$KS" --ks-pass pass:android --key-pass pass:android --out "$O/idroid.apk" "$O/aligned.apk"
+"$APKSIGNER" verify --verbose --print-certs "$O/idroid.apk"
 ls -l "$O/idroid.apk"
 echo "build-apk.sh: version $VERSION_NAME ($VERSION_CODE)"

@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+name: Aster checks
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  firmware-tools:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: tools/fwprep/go.mod
+          cache-dependency-path: tools/fwprep/go.sum
+      - run: go mod verify && ./with-apfs.sh test ./...
+        working-directory: tools/fwprep
+      - name: Verify real bootstrap in a disposable synthetic root
+        run: |
+          curl --fail --location --proto '=https' --retry 3 https://apt.procurs.us/bootstraps/iphoneos-arm64/1700/bootstrap-iphoneos-arm.tar.zst > "$RUNNER_TEMP/1700.zst"
+          cd tools/fwprep
+          ASTER_BOOTSTRAP="$RUNNER_TEMP/1700.zst" ./with-apfs.sh test -count=1 -v -run '^TestProcursusArchive$'
