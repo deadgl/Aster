@@ -2,7 +2,7 @@
 
 # Aster for Android
 
-[Installation and recovery in Portuguese](docs/Instalacao-PT-BR.md) · [ARM64 builds](https://github.com/deadgl/Aster/actions/workflows/apk.yml) · [Test runs](https://github.com/deadgl/Aster/actions/workflows/test.yml) · [Hardware probe](oneos/README.md) · [Credits](CREDITS-ASTER.md)
+[Installation and recovery in Portuguese](docs/Instalacao-PT-BR.md) · [Validation report](docs/Aster-validation.md) · [ARM64 builds](https://github.com/deadgl/Aster/actions/workflows/apk.yml) · [Test runs](https://github.com/deadgl/Aster/actions/workflows/test.yml) · [Hardware probe](oneos/README.md) · [Credits](CREDITS-ASTER.md)
 
 Aster runs iOS userspace in an ordinary ARM64 Android app. It builds on [tiann/iDroid at a43e7b6](https://github.com/tiann/iDroid/commit/a43e7b61d5d9887d4adc6b1aa4fcf0483c2f82da). Aster has its own launcher and application ID, `io.github.deadgl.aster`. It installs alongside the upstream app and SukiDroid. Android does not share their data. The interface defaults to English.
 
@@ -30,6 +30,8 @@ Aster runs iOS userspace in an ordinary ARM64 Android app. It builds on [tiann/i
 | Logs | Read the profile operation log and rootful startup log separately. Redact personal data before sharing. |
 
 The folder bridge is **read-only from iOS**. Refresh the provider after Android changes. **Stop sharing** revokes new reads. Copies already downloaded to the guest remain there. Avoid sharing the folder that contains your signing key or any private backups.
+
+Aster also carries upstream's two file-transfer paths. Open Files once in iOS. Use **Send to iOS** in Android's share sheet for **On My iPhone → From Android**. In iOS, save a copy in **On My iPhone → Send to Android** for Android's `Download/iOS`. The sender removes the completed, unchanged file from the transfer folder after copying it. Close Android file editors before switching profiles because the document provider follows the active iPhone tree.
 
 ## Guest profiles
 

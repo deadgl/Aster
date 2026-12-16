@@ -25,6 +25,14 @@ Use **Refresh rate** para escolher Auto, 30, 60, 90 ou 120 Hz. O Android pode li
 
 O acesso à pasta é somente para leitura no iOS. Arquivos já copiados para o guest continuam lá. A autorização da pasta é uma configuração do aplicativo e pode valer para os dois perfis do iPhone. Nunca compartilhe a pasta que contém a chave de assinatura.
 
+### Enviar arquivos em cada direção
+
+Abra o app Arquivos dentro do iOS uma vez. O Aster também preserva estas opções do upstream.
+
+- **Android para iOS** — compartilhe um arquivo com **Send to iOS**. Procure em **On My iPhone → From Android**.
+- **iOS para Android** — salve uma cópia em **On My iPhone → Send to Android**. Quando o Aster concluir a transferência para `Download/iOS`, ele remove o item da pasta de envio se o arquivo não mudou durante a cópia.
+- **Arquivos do guest no Android** — o seletor de documentos do Android pode abrir a localização **On My iPhone**. Feche editores de arquivos antes de trocar de perfil e revise o que estiver aberto. A localização acompanha o perfil ativo.
+
 ## Preparar o perfil rootful
 
 Se quiser testar os dois modos, **crie primeiro o rootful** em um iPhone sem rootless. A cópia contém o sistema inteiro, inclusive dados do iPhone naquele momento. As mudanças nos perfis seguem separadas.
@@ -65,3 +73,5 @@ O modo direto está bloqueado. Os componentes nativos foram adaptados para desco
 ## O que registrar no primeiro teste físico
 
 Anote o commit, o modo de tela e o driver usado. Confira primeiro o boot limpo, depois a pasta compartilhada e o perfil rootful. Teste a restauração antes de acrescentar o rootless. Guarde o resultado de cada etapa separadamente. Para compartilhar logs, remova nomes pessoais, identificadores, endereços de rede, caminhos privados e senhas. Nunca envie o arquivo da chave de assinatura.
+
+Consulte também o [relatório de validação](Aster-validation.md) com os resultados e as limitações desta versão.
