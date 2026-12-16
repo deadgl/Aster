@@ -34,6 +34,7 @@
 #define TOUCH_PHASE_DOWN 0u
 #define TOUCH_PHASE_MOVE 1u
 #define TOUCH_PHASE_UP   2u
+#define TOUCH_PHASE_CANCEL 3u
 
 /* Timing and protocol limits */
 #define ONEOS_DEFAULT_DRM_DEV     NULL
@@ -102,9 +103,43 @@ static inline float drm_clamp01(float v) {
 }
 
 static inline float drm_norm_coord(int val, int min_v, int max_v) {
-    float span = (float)(max_v - min_v);
+    float span = (float)((int64_t)max_v - min_v);
     if (span <= 0.0f) return 0.0f;
-    return drm_clamp01((float)(val - min_v) / span);
+    return drm_clamp01((float)((int64_t)val - min_v) / span);
+}
+
+typedef struct { uint32_t x,y,w,h; } drm_view;
+static inline drm_view drm_fit(uint32_t sw,uint32_t sh,uint32_t dw,uint32_t dh) {
+    if (!sw || !sh || !dw || !dh) return (drm_view){0};
+    uint32_t w=dw,h=dh;
+    if ((uint64_t)sw*dh>(uint64_t)sh*dw) h=(uint32_t)((uint64_t)dw*sh/sw);
+    else w=(uint32_t)((uint64_t)dh*sw/sh);
+    return (drm_view){(dw-w)/2,(dh-h)/2,w,h};
+}
+
+static inline float drm_view_coord(float position,uint32_t size,uint32_t start,uint32_t extent) {
+    return extent?drm_clamp01((position*size-start)/extent):position;
+}
+
+// Row strides are in pixels. Never crop the upper-left part of a larger
+// guest frame when Android has selected a lower panel resolution.
+static inline bool drm_scale_rgba(const uint32_t *src,uint32_t sw,uint32_t sh,uint32_t ss,
+                                  uint32_t *dst,uint32_t dw,uint32_t dh,uint32_t ds) {
+    drm_view v=drm_fit(sw,sh,dw,dh);
+    if (!v.w || !v.h || !src || !dst || ss<sw || ds<dw ||
+        (uint64_t)ss*sh>SIZE_MAX/4 || (uint64_t)ds*dh>SIZE_MAX/4) return false;
+    for (uint32_t y=0;y<dh;y++) {
+        uint32_t *row=dst+(size_t)y*ds;
+        if (v.w!=dw || v.h!=dh) memset(row,0,dw*sizeof(*row));
+        if (y<v.y || y>=v.y+v.h) continue;
+        size_t sy=((uint64_t)(y-v.y)*sh+sh/2)/v.h;
+        const uint32_t *in=src+sy*ss;
+        for (uint32_t x=0;x<v.w;x++) {
+            size_t sx=((uint64_t)x*sw+sw/2)/v.w;
+            row[x+v.x]=drm_rgba_to_xrgb(in[sx]);
+        }
+    }
+    return true;
 }
 
 static inline float drm_snap_edge(float v) {

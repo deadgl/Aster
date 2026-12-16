@@ -10,7 +10,7 @@
 #include "../src/supervisor.h"
 
 // Unexpected requests, including display writes or evdev grabs, fail the test.
-static int failure, secondary, mirror;
+static int failure, secondary, mirror, registered;
 static int64_t clock_ms;
 static int fake_ioctl(int fd, unsigned long op, void *arg) {
     if (op==DRM_IOCTL_GET_CAP) {
@@ -33,7 +33,9 @@ static int fake_ioctl(int fd, unsigned long op, void *arg) {
         return failure==2 ? -1 : 0;
     }
     if (op==EVIOCGPROP((INPUT_PROP_MAX+8)/8)) {
-        ((unsigned char*)arg)[0]=1<<INPUT_PROP_DIRECT;
+        registered++;
+        if (failure==6 || (failure!=7 && registered==2))
+            ((unsigned char*)arg)[0]=1<<INPUT_PROP_DIRECT;
         return 1;
     }
     if (op==EVIOCGABS(ABS_MT_SLOT)) {
@@ -60,7 +62,7 @@ static void simulated_trial(int error,bool duplicate,bool expected) {
     route_probe r={0};
     int fd=open("/dev/null",O_RDONLY|O_CLOEXEC);
     assert(fd>=0);
-    clock_ms=0;failure=error;mirror=duplicate;
+    clock_ms=0;failure=error;mirror=duplicate;registered=0;
     add_contact_source(&r,fd,"event43");
     add_contact_source(&r,fd,"event2");
     close(fd);
@@ -82,6 +84,8 @@ int main(void) {
     simulated_trial(0,true,false);
     simulated_trial(4,false,false);
     simulated_trial(5,false,false);
+    simulated_trial(6,false,false);
+    simulated_trial(7,false,false);
     touch_trial t={0};
     assert(tap_sample(&t,300,1,1)==TAP_WAIT);
     assert(tap_sample(&t,600,0,0)==TAP_READY);

@@ -74,9 +74,18 @@ for(const label of ['32,5 °C','Preferido','separados','isolamento','vários can
 assert(!displayed.includes('max_brightness=0'));
 assert.equal(el('items').children.length,13);
 const trial=dense+'\nDSI route card7 connector=411 encoder=251 crtc=855 mode=720x1560 nominal_hz=60\n'+
+  'Touch source event0 slots=10 direct=0\nTouch source event8 slots=10 direct=1\n'+
   'DRM caps card7 prime_import=1 dumb_buffer=1 modifiers=unknown\nTouch trial: observed event8\nBuffer trial: RGBA round trip verified';
 const route=context.parseReport(trial);
 assert.equal(route.observed,'event8');
+assert(route.directInput);
+for (const change of ['direct=1','direct=unknown','']) {
+  assert(!context.parseReport(trial.replace('direct=0',change)).directInput);
+}
+assert(!context.parseReport(trial.replace('observed event8','observed event0')).directInput);
+assert.equal(route.activeMode,'720 × 1560 · 60 Hz');
+assert.equal(context.parseReport(trial.replace('nominal_hz=60','nominal_hz=unknown')).activeMode,'720 × 1560');
+assert.equal(context.parseReport(trial+'\n'+route.routes[0].replace('card7','card4')).activeMode,undefined);
 assert.equal(route.routes.length,1);
 assert.equal(route.caps.length,1);
 assert.equal(route.buffer,true);
@@ -86,6 +95,7 @@ assert.equal(context.parseReport(trial+'\nBuffer trial: inconclusive').buffer,fa
 el('source').value=trial;
 el('run').onclick();
 const screen=el('items').children.map(card=>card.children[2].textContent).join('\n');
+assert(screen.includes('720 × 1560 · 60 Hz')&&screen.includes('declarou toque direto'));
 for (const label of ['nominal_hz=60','event8 ·','pixels RGBA','prime_import=1'])assert(screen.includes(label),label);
 assert(!screen.includes('vários candidatos'));
 el('source').value=sample.replace('kgsl=readable','kgsl=not readable')+'\n/dev/input unavailable (Permission denied)';

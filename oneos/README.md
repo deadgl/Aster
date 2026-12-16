@@ -40,16 +40,22 @@ cd "$HOME"
 } | tee aster-route.txt
 ```
 
-The route trial returns 0 only for one active DSI controller and a single responding touch source. It returns 5 if inconclusive. The buffer trial returns 0 on a successful round trip or 6 on failure. Review both output lines since the pipeline exit status belongs to `tee`. A route report intentionally skips the long power, temperature and service inventory. Run the default probe separately for that information.
+The route trial returns 0 only for one active DSI controller and two taps from the sole direct multitouch device. Unknown or conflicting touchscreen properties leave the trial inconclusive (exit 5). The buffer trial returns 0 on a successful round trip or 6 on failure. Review both output lines since the pipeline exit status belongs to `tee`. A route report intentionally skips the long power, temperature and service inventory. Run the default probe separately for that information.
 
 ## Experimental backend
 
 | Component | Scope |
 | --- | --- |
-| aster-drm | DSI mode selection through DRM resources, DMA-BUF scanout, software fallback and evdev input. Compiled separately. |
+| aster-drm | Active DSI route validation, candidate DMA-BUF and software display paths, and evdev input. Compiled separately. |
 | aster-hw | Backlight enumeration, battery telemetry and haptic interface. Compiled separately. |
 | aster-audio | Qualcomm PAL candidate backend. Vendor ABI and audio route unverified. |
 | aster-probe | Android report, optional volume rehearsal and optional child namespace test. Only this component ships in the APK. |
+
+The bridge queries the connected DSI encoder and controller. It keeps the configured timing, checks the primary plane and tests the proposed update with an atomic test-only request. It skips forced refresh changes, panel wake commands and legacy modesetting. A change in the route during setup aborts preparation. The software path fits the image to the configured mode and maps touches through the same viewport.
+
+Input discovery checks the direct-touch property and both volume buttons across the available event nodes. The bridge maps hardware slots to five stable guest finger IDs. Further contacts are ignored until lifted. Lost input events cancel active contacts. Synthetic tests include renumbered nodes, identical axis ranges, high slot numbers, simultaneous contacts and changes of display route.
+
+The display link announces the version required by the current GPU host. It accepts one same-UID peer and checks buffer dimensions and acquire-fence flags. An asynchronous flip needs a completion event matching its request and controller before the bridge advances the release queue. A timeout stops the bridge. These checks do not validate the supplier's memory layout or establish a trusted connection from Android root to the app UID.
 
 The monitor's automated tests cover normal exit, crash, missing heartbeat, deadline, return chord, device loss and cleanup failure. They use a disposable child and synthetic key/restore callbacks. They do not restore a real compositor.
 

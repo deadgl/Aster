@@ -6,7 +6,13 @@ Os testes de compilação e do guest abaixo foram feitos em ambiente de desenvol
 
 O diagnóstico do aplicativo abriu sem root. O utilitário ARM64 da versão 0.1-1e63076 passou na verificação de SHA-256 e, em sessão privilegiada separada, enumerou o painel DSI, os modos de tela, as entradas, o brilho e a bateria. Os botões de volume apareceram em dispositivos diferentes. Ao pressionar ambos, o supervisor encerrou o processo de teste. Em outro ensaio, um processo filho criou um namespace de montagem privado e terminou com o namespace do pai preservado.
 
-A One UI permaneceu ativa. Esses resultados não demonstram a recuperação da tela depois de uma falha. Dois dispositivos anunciaram as mesmas faixas de toque. O [diagnóstico atualizado](../oneos/README.md#display-and-input-trials) acrescenta ensaios de identificação da entrada e de transporte local de um buffer fora da tela. Esses ensaios são posteriores ao APK desta validação e aguardam resultado físico.
+### Ensaios posteriores de tela e toque
+
+Com o [utilitário de 2ab1da9](https://github.com/deadgl/Aster/tree/2ab1da9/oneos), duas entradas anunciaram os mesmos limites e dez posições de toque cada. A única entrada marcada como direta respondeu aos dois toques. O controlador DSI estava configurado para 720 × 1560 a 60 Hz. O modo preferido anunciado era 1440 × 3120 a 120 Hz. Esses valores descrevem uma execução e podem mudar.
+
+O [teste fora da tela](../oneos/README.md#display-and-input-trials) conferiu os pixels de um buffer RGBA de 64 × 64 após transporte local sem root. O driver anunciou importação PRIME, buffers simples e modificadores. A importação do buffer do guest e a exibição no painel ainda precisam de validação.
+
+A One UI permaneceu ativa em todos os ensaios. O teste dos botões foi feito em uma execução separada. A recuperação real da tela após uma falha segue sem teste. A seleção automática de entrada, o mapeamento para cinco contatos do guest e o ajuste de escala foram testados com dados simulados.
 
 ## Identidade do pacote
 

@@ -10,10 +10,11 @@
 #include <unistd.h>
 #include "supervisor.h"
 #include "touch_trial.h"
+#include "device_route.h"
 
 enum { MAX_SOURCES = 16, MAX_CONTACTS = 64 };
 typedef struct {
-    int fd, slots;
+    int fd, slots, direct;
     char node[32];
 } contact_source;
 typedef struct {
@@ -41,19 +42,16 @@ static inline void report_caps(int fd, const char *card) {
 
 static inline void report_controller(route_probe *r, int fd, const char *card,
                                      const struct drm_mode_get_connector *c) {
-    struct drm_mode_get_encoder enc={.encoder_id=c->encoder_id};
-    struct drm_mode_crtc crtc={0};
+    struct drm_mode_crtc crtc;
     r->panels++;
     printf("DSI route %s connector=%u encoder=%u",card,c->connector_id,c->encoder_id);
-    if (!enc.encoder_id || ioctl(fd,DRM_IOCTL_MODE_GETENCODER,&enc) ||
-        enc.encoder_id!=c->encoder_id || !enc.crtc_id) {
+    bool active=read_controller(fd,c->encoder_id,&crtc);
+    if (!crtc.crtc_id) {
         puts(" crtc=unknown");
         return;
     }
-    crtc.crtc_id=enc.crtc_id;
-    printf(" crtc=%u",enc.crtc_id);
-    if (ioctl(fd,DRM_IOCTL_MODE_GETCRTC,&crtc) || crtc.crtc_id!=enc.crtc_id ||
-        !crtc.mode_valid || !crtc.mode.hdisplay || !crtc.mode.vdisplay) {
+    printf(" crtc=%u",crtc.crtc_id);
+    if (!active) {
         puts(" mode=unknown");
         return;
     }
@@ -65,9 +63,7 @@ static inline void report_controller(route_probe *r, int fd, const char *card,
 
 static inline void add_contact_source(route_probe *r,int fd,const char *node) {
     struct input_absinfo slot={0};
-    unsigned char props[(INPUT_PROP_MAX+8)/8]={0};
-    int direct=ioctl(fd,EVIOCGPROP(sizeof props),props)<0 ? -1 :
-        !!(props[INPUT_PROP_DIRECT/8] & (1u<<(INPUT_PROP_DIRECT%8)));
+    int direct=direct_touch(fd);
     if (r->count>=MAX_SOURCES || strlen(node)>=sizeof r->sources[0].node ||
         ioctl(fd,EVIOCGABS(ABS_MT_SLOT),&slot) || slot.minimum!=0 ||
         slot.maximum<0 || slot.maximum>=MAX_CONTACTS) {
@@ -79,6 +75,7 @@ static inline void add_contact_source(route_probe *r,int fd,const char *node) {
     if (copy<0) {r->incomplete=true;return;}
     contact_source *s=&r->sources[r->count++];
     s->fd=copy;
+    s->direct=direct;
     s->slots=slot.maximum+1;
     memcpy(s->node,node,strlen(node)+1);
     printf("Touch source %s slots=%d direct=%s\n",node,s->slots,direct<0?"unknown":direct?"1":"0");
@@ -129,6 +126,10 @@ static inline bool try_touch(route_probe *r) {
                 break;
             case TAP_DONE:
                 printf("Touch trial: observed %s\n",r->sources[t.candidate-1].node);
+                if (r->sources[t.candidate-1].direct!=1) {
+                    puts("Touch source is not confirmed as direct.");
+                    return false;
+                }
                 return true;
             case TAP_LOST: puts("Touch trial: unavailable");return false;
             case TAP_TIMEOUT: puts("Touch trial: timeout");return false;
@@ -141,6 +142,11 @@ static inline bool try_touch(route_probe *r) {
 
 static inline bool finish_route(route_probe *r) {
     bool ok=try_touch(r);
+    int direct=0;
+    for (int i=0;i<r->count;i++) {
+        if (r->sources[i].direct<0) ok=false;
+        if (r->sources[i].direct==1) direct++;
+    }
     while (r->count) close(r->sources[--r->count].fd);
-    return ok && r->panels==1 && r->active==1;
+    return ok && direct==1 && r->panels==1 && r->active==1;
 }
