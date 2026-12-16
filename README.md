@@ -2,15 +2,15 @@
 
 # Aster for Android
 
-[Installation and recovery in Portuguese](docs/Instalacao-PT-BR.md) · [Validation report](docs/Aster-validation.md) · [ARM64 builds](https://github.com/deadgl/Aster/actions/workflows/apk.yml) · [Test runs](https://github.com/deadgl/Aster/actions/workflows/test.yml) · [Hardware probe](oneos/README.md) · [Contributors](#contributors) · [Credits](CREDITS-ASTER.md)
+[Pre-releases](https://github.com/deadgl/Aster/releases) · [Installation and recovery in Portuguese](docs/Instalacao-PT-BR.md) · [Validation report](docs/Aster-validation.md) · [ARM64 builds](https://github.com/deadgl/Aster/actions/workflows/apk.yml) · [Test runs](https://github.com/deadgl/Aster/actions/workflows/test.yml) · [Hardware probe](oneos/README.md) · [Contributors](#contributors) · [Credits](CREDITS-ASTER.md)
 
-Aster runs iOS userspace in an ordinary ARM64 Android app. The source tracks [tiann/iDroid through c817136](https://github.com/tiann/iDroid/commit/c81713642c46ec04802ed4d4d92f29d700ec1a87). The released build already includes equivalent fixes for the two CI issues resolved by this last upstream commit. Aster has its own launcher and application ID, `io.github.deadgl.aster`. It installs alongside the upstream app and SukiDroid. Android does not share their data. The interface defaults to English.
+Aster runs iOS userspace in an ordinary ARM64 Android app. The source tracks [tiann/iDroid through b8ea481](https://github.com/tiann/iDroid/commit/b8ea48182cfe902732d334400d9440bcad430fc5). Aster has its own launcher and application ID, `io.github.deadgl.aster`. It installs alongside the upstream app and SukiDroid. Android does not share their data. The interface defaults to English.
 
 **Use App Mode.** The Android app never requests root. Aster has no service at boot that takes over the display. The experimental Direct KMS entry opens a read-only report. No live handoff to or from One UI is available in this build.
 
 ## Install and check the baseline
 
-1. Open the most recent successful **Aster ARM64** workflow on `main`. Download its **Aster-arm64** artifact while signed into GitHub. Unzip it. The checksum, source revision, APK and separate diagnostic binary are inside.
+1. Open [Releases](https://github.com/deadgl/Aster/releases) and download `Aster-arm64.apk` and `SHA256SUMS` from the same pre-release. Prefer **Beta** for testing. **Alpha** indicates incomplete or unsuccessful automated validation. Read the status in the release notes. The separate diagnostic tool and full build manifest are in the **Aster-arm64** Actions artifact.
 2. Check the files with `sha256sum -c SHA256SUMS` or compare the output of `Get-FileHash .\Aster-arm64.apk` in PowerShell. The expected SHA-256 certificate fingerprint is in [scripts/aster-cert.sha256](scripts/aster-cert.sha256). Use Android SDK `apksigner verify --print-certs Aster-arm64.apk` to check the APK's signer.
 3. Install the APK on a compatible ARM64 phone. Open **Aster**, select iPhone and follow the device, storage and firmware checks. The target is iPhone 14, iOS 27.2.1 (24B156). Setup obtains the required files directly from Apple, subject to Apple's terms. Neither the APK nor the repository includes an IPSW. Budget about 50 GB free for setup and additional room for a second guest filesystem if you plan to create a rootful profile.
 4. Start the unmodified guest first. Keep Aster open until the Home Screen appears. Verify input, sound and networking, then stop iOS before changing profiles. Long-press the Android launcher icon and select **Settings** to reach recovery even when iOS cannot boot.
@@ -49,7 +49,7 @@ Aster checks the suite's declared architecture. Procursus 1700 rootful uses `iph
 - Rootful startup and guest tweak loading are independent. An installed profile is insufficient evidence that injection works. Aster checks for TweakInject or an ElleKit-compatible loader. None is preinstalled. Two qualifying early SpringBoard crashes with managed loading requested trigger a recovery attempt in the same guest session. If the guest loops, turn off injection in Android settings, start in safe mode and remove the last suspect package or restore the original profile.
 - Flex 3, FLEXing, PrisonFLEX and Filza have no compatibility guarantee with this iOS version. APT dependency resolution alone cannot establish runtime support. No Apple-protected application or third-party tweak is supplied.
 - The GPU driver, folder provider, package UIs, tweak recovery and the S24 Ultra panel/input stack still need physical validation. See [hardware limitations](oneos/README.md) and [inherited limitations](KNOWN-ISSUES.md). A successful build only validates the checks shown in its jobs.
-- Updates are published as Actions artifacts for 30 days. Install a newer build over the existing one with the same signing certificate. Do not uninstall to work around signature errors. The in-app release checker needs a separately published GitHub release.
+- Every distinct, verified APK built on main gets a [pre-release](https://github.com/deadgl/Aster/releases). With **Beta builds** enabled, the app offers newer Betas. Alphas require a manual download. Install updates over the existing app using the same certificate. Uninstalling can erase your profiles.
 
 ## Build and test
 

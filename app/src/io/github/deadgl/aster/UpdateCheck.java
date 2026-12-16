@@ -30,15 +30,12 @@ import java.util.Locale;
  * check (SettingsActivity) offers it always. The download is the release's APK, in the
  * browser: Android installs it over this one (same signing key).
  *
- * With beta builds on (the settings' switch), the pre-release "beta" is asked as well: the
- * latest main, built at every change to it (.github/workflows/apk.yml), its version in
- * the release's name. A beta build and a release are then put in the order they were built
- * (compareBuild), and the newer of the two is offered.
+ * With beta builds enabled, also consider signed Beta packages published in Releases.
+ * Alpha builds stay opt-in through GitHub. The legacy rolling tag is left untouched.
  */
 final class UpdateCheck {
     static final String REPO = "deadgl/Aster";
-    private static final String API = "https://api.github.com/repos/" + REPO + "/releases/";
-    static final String BETA_TAG = "beta";  // the pre-release apk.yml keeps at the latest beta build
+    private static final String API = "https://api.github.com/repos/" + REPO + "/releases";
     private static final String PREFS = "update", SKIPPED = "skipped", LATER = "later-version", LATER_UNTIL = "later-until",
             BETA = "beta";
     private static final long LATER_FOR = 24 * 3600 * 1000L;
@@ -118,29 +115,28 @@ final class UpdateCheck {
         new Thread(() -> {
             Release newer = null;
             String error = null;
-            if (!beta) {
-                try {
-                    Release latest = fetch("latest", false, current, chinese);
+            boolean answered = false;
+            try {
+                String body = request("/latest", current);
+                if (body != null) {
+                    Release latest = parse(new JSONObject(body), false, chinese);
                     if (compare(latest.version, current) > 0) newer = latest;
-                } catch (Exception e) {
-                    error = reason(e);
                 }
-            } else {
-                // Either one is enough to answer: the beta may not be there, or the release may
-                // not be yet. Where both are newer, the beta build only if it is the later.
-                int answered = 0;
-                for (boolean b : new boolean[]{false, true}) {
-                    try {
-                        Release r = fetch(b ? "tags/" + BETA_TAG : "latest", b, current, chinese);
-                        answered++;
-                        if (compareBuild(r.version, current) > 0 && (newer == null || compareBuild(r.version, newer.version) > 0))
-                            newer = r;
-                    } catch (Exception e) {
-                        if (error == null) error = reason(e);
-                    }
-                }
-                if (answered > 0) error = null;
+                answered = true;
+            } catch (Exception e) {
+                error = reason(e);
             }
+            if (beta) {
+                try {
+                    Release candidate = newestBeta(c, current, chinese);
+                    if (candidate != null && (newer == null || compareBuild(candidate.version, newer.version) > 0))
+                        newer = candidate;
+                    answered = true;
+                } catch (Exception e) {
+                    if (error == null) error = reason(e);
+                }
+            }
+            if (answered) error = null;
             final Release n = newer;
             final String err = error;
             main.post(() -> result.done(n, err));
@@ -221,11 +217,27 @@ final class UpdateCheck {
         return c.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
     }
 
-    /**
-     * A release: "latest", or "tags/NAME". A beta build's version is the last word of the
-     * release's name ("Aster beta 0.3-2-gabc1234"), its tag being always the same.
-     */
-    private static Release fetch(String which, boolean beta, String current, boolean chinese) throws Exception {
+    @SuppressWarnings("deprecation") // versionCode is also available on Android 8.
+    private static Release newestBeta(Context c, String current, boolean chinese) throws Exception {
+        long highest = c.getPackageManager().getPackageInfo(c.getPackageName(), 0).versionCode;
+        JSONArray releases = new JSONArray(request("?per_page=100", current));
+        Release best = null;
+        for (int i = 0; i < releases.length(); i++) {
+            JSONObject j = releases.getJSONObject(i);
+            String tag = j.optString("tag_name");
+            long code = BetaBuild.code(tag, j.optString("name"), j.optBoolean("prerelease"),
+                    j.optBoolean("draft", true));
+            if (code <= highest) continue;
+            Release r = parse(j, true, chinese);
+            String expected = "https://github.com/" + REPO + "/releases/download/" + tag + "/Aster-arm64.apk";
+            if (!expected.equals(r.download)) continue;
+            highest = code;
+            best = r;
+        }
+        return best;
+    }
+
+    private static String request(String which, String current) throws Exception {
         HttpURLConnection h = (HttpURLConnection) new URL(API + which).openConnection();
         h.setConnectTimeout(10_000);
         h.setReadTimeout(15_000);
@@ -233,28 +245,32 @@ final class UpdateCheck {
         h.setRequestProperty("User-Agent", "Aster/" + current);
         try {
             int code = h.getResponseCode();
+            if (code == 404 && "/latest".equals(which)) return null;
             if (code != 200) throw new java.io.IOException("HTTP " + code);
-            JSONObject j = new JSONObject(read(h.getInputStream()));
-            String tag = j.getString("tag_name");
-            String page = j.optString("html_url", "https://github.com/" + REPO + "/releases/latest");
-            String download = page;
-            JSONArray assets = j.optJSONArray("assets");
-            for (int i = 0; assets != null && i < assets.length(); i++) {
-                JSONObject asset = assets.getJSONObject(i);
-                if (asset.optString("name").toLowerCase(Locale.ROOT).endsWith(".apk")) {
-                    download = asset.optString("browser_download_url", page);
-                    break;
-                }
-            }
-            String name = j.optString("name", tag);
-            String version = beta ? lastWord(name) : tag;
-            if (version.startsWith("v") || version.startsWith("V")) version = version.substring(1);
-            if (beta && (version.isEmpty() || !Character.isDigit(version.charAt(0))))
-                throw new java.io.IOException("beta without a version: " + name);
-            return new Release(version, name, notes(j.optString("body", ""), chinese), download, page, beta);
+            return read(h.getInputStream());
         } finally {
             h.disconnect();
         }
+    }
+
+    private static Release parse(JSONObject j, boolean beta, boolean chinese) throws Exception {
+        String tag = j.getString("tag_name");
+        String page = j.optString("html_url", "https://github.com/" + REPO + "/releases/latest");
+        String download = page;
+        JSONArray assets = j.optJSONArray("assets");
+        for (int i = 0; assets != null && i < assets.length(); i++) {
+            JSONObject asset = assets.getJSONObject(i);
+            if (asset.optString("name").toLowerCase(Locale.ROOT).endsWith(".apk")) {
+                download = asset.optString("browser_download_url", page);
+                break;
+            }
+        }
+        String name = j.optString("name", tag);
+        String version = beta ? lastWord(name) : tag;
+        if (version.startsWith("v") || version.startsWith("V")) version = version.substring(1);
+        if (beta && (version.isEmpty() || !Character.isDigit(version.charAt(0))))
+            throw new java.io.IOException("beta without a version: " + name);
+        return new Release(version, name, notes(j.optString("body", ""), chinese), download, page, beta);
     }
 
     private static String lastWord(String s) {

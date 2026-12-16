@@ -1,0 +1,50 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+name: Aster pre-releases
+
+on:
+  workflow_run:
+    workflows: [Aster ARM64, Aster checks, Test]
+    types: [completed]
+    branches: [main]
+  # Reconcile the previous main build when installing/updating the publisher.
+  push:
+    branches: [main]
+    paths: ['.github/workflows/prerelease.yml', '.github/scripts/prerelease.py']
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: Full SHA of a signed main build (defaults to current main)
+        type: string
+        required: false
+
+permissions: {}
+
+jobs:
+  publish:
+    if: >-
+      github.repository == 'deadgl/Aster' && github.ref == 'refs/heads/main' &&
+      (github.event_name != 'workflow_run' ||
+       (github.event.workflow_run.head_repository.full_name == github.repository &&
+        github.event.workflow_run.head_branch == 'main' &&
+        (github.event.workflow_run.event == 'push' || github.event.workflow_run.event == 'workflow_dispatch')))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    concurrency:
+      group: publish-${{ github.event.workflow_run.head_sha || github.event.before || inputs.commit || github.sha }}
+      cancel-in-progress: false
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      # Run only the publisher on trusted main. Never check out the event's code.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Test publication policy
+        run: python3 .github/scripts/test_prerelease.py
+      - name: Verify and publish signed ARM64 packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TARGET_SHA: ${{ github.event.workflow_run.head_sha || github.event.before || inputs.commit || github.sha }}
+        run: python3 .github/scripts/prerelease.py

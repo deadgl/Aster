@@ -4,11 +4,13 @@
 
 ## Instalar ou atualizar
 
-1. Entre no GitHub e abra [Aster ARM64](https://github.com/deadgl/Aster/actions/workflows/apk.yml). Escolha uma execução concluída com sucesso em `main`. Em **Artifacts**, baixe **Aster-arm64** e extraia o ZIP. O pacote contém `Aster-arm64.apk`, `aster-probe`, `SHA256SUMS` e `commit.txt`.
+1. Abra [Releases](https://github.com/deadgl/Aster/releases). Baixe `Aster-arm64.apk` e `SHA256SUMS` na mesma pré-release. Prefira **Beta**. Uma **Alpha** pode ter testes pendentes ou com falhas. Confira os resultados nas notas da versão. A ferramenta avulsa de diagnóstico continua no artifact **Aster-arm64** do [Actions](https://github.com/deadgl/Aster/actions/workflows/apk.yml).
 2. Compare o hash do APK com o de `SHA256SUMS`. No Windows, use `Get-FileHash .\Aster-arm64.apk`. No Termux, use `sha256sum -c SHA256SUMS` na pasta extraída. A impressão digital do certificado fica em [aster-cert.sha256](../scripts/aster-cert.sha256).
 3. Abra o APK. Se o Android pedir, permita a instalação pelo gerenciador de arquivos escolhido. Revogue essa permissão ao terminar. Para atualizar, instale por cima da versão anterior. Se aparecer conflito de assinatura, confira o certificado antes de fazer qualquer alteração. Desinstalar ou limpar os dados do Aster apaga os perfis.
 4. Abra **Aster**, selecione **iPhone** e siga as verificações iniciais. A base usa iOS 27.2.1, modelo iPhone 14. O assistente obtém os componentes necessários dos servidores da Apple. Respeite a licença aplicável. Reserve cerca de 50 GB livres para a preparação inicial e espaço extra para uma segunda cópia do sistema e dos dados se usar rootful.
 5. Mantenha o Aster aberto e a tela ligada durante o primeiro boot. Antes de instalar pacotes, confira a tela inicial, o toque, o som e a rede. Abra as configurações do Android do Aster pelo atalho **Settings**, mantendo o ícone do Aster pressionado na tela inicial.
+
+A partir da versão com publicação automática, a opção **Beta builds** consulta as Betas pelo código da versão. As Alphas ficam disponíveis para instalação manual. Aplicativos antigos ainda consultam a tag legada `beta`. Para a primeira atualização, use o APK da nova pré-release.
 
 ## Ajustar a tela e a GPU
 

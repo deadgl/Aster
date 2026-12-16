@@ -9,6 +9,14 @@ The authoritative commands are in [Aster ARM64](../.github/workflows/apk.yml). T
 3. The release job compares the public certificate against [the pinned digest](../scripts/aster-cert.sha256) before building, then verifies the signed APK. Only an independent fork creating a new signing identity should change that digest. This project expects alias `aster` and the password convention in the signing workflow. The base64 text grants signing capability to anyone who has it.
 4. The **Aster-arm64** artifact includes hashes for the APK and probe and a commit identifier. Version codes are 10000 plus the number of reachable commits in the full history. Keep main fast-forward only. Rebuilding a single commit keeps its version code.
 
+## Automatic GitHub pre-releases
+
+[Aster pre-releases](../.github/workflows/prerelease.yml) listens for completions of the signed build and both test workflows on `deadgl/Aster` main. Pushes and manually dispatched builds qualify. The publisher checks ancestry, artifact origin, ZIP digest, commit, APK checksum, pinned signer and package contents before staging the APK and an APK-only `SHA256SUMS` as a draft. It verifies the uploaded files before making the pre-release visible. The publishing job has no signing key.
+
+The initial label is **Alpha** while validation is incomplete or failing. A successful **Aster checks** firmware job and **Test** jobs for general checks, scripts, firmware, ARM64 host and guest on that same commit qualify it for **Beta**. These are automated results. Phone compatibility still needs physical testing. The label and notes update on the same release. Both stages remain GitHub pre-releases.
+
+The tag `build-<versionCode>-<first 12 APK SHA-256 digits>` distinguishes different binaries and preserves download links. A repeat with identical bytes reuses the existing release. Existing stable releases and the old `beta` tag stay untouched. To retry an interrupted publication, run **Aster pre-releases** on main with the full source SHA while the build artifact is available. Changes to the publisher also reconcile the preceding main commit.
+
 ## Toolchains and local build
 
 - macOS with Xcode 27.2 and the iOS, watchOS and macOS SDKs for the guest helpers and Metal bundles.
