@@ -58,6 +58,8 @@ Após duas falhas precoces do SpringBoard em condições previstas, o kernel ten
 
 Use **Hardware Diagnostics → Inspect hardware**. A entrada **Execution Mode → Direct KMS Mode** também abre esse diagnóstico. Se aparecer `Permission denied`, mantenha as proteções do Android ativas. O [guia do diagnóstico independente](../oneos/README.md) explica o teste opcional dos botões e a verificação do namespace privado.
 
+Para analisar o relatório no celular ou no PC, salve a saída de `./aster-probe > aster-hardware.txt`, abra [Aster-Inspect.html](../site/diagnostics/Aster-Inspect.html) localmente, escolha **Português → Abrir arquivo** e selecione o TXT. O leitor funciona sem internet. Ele mostra quais dados o Android forneceu e deixa como pendente tudo o que a leitura não confirmou.
+
 O modo direto está bloqueado. Os componentes nativos foram adaptados para descobrir recursos em tempo de execução. Ainda faltam a transferência da tela, a conexão completa ao guest e a restauração comprovada da One UI. O ensaio dos dois botões só interrompe um processo de teste. Nenhuma dessas etapas exige desbloquear o bootloader ou alterar as partições do aparelho.
 
 ## O que registrar no primeiro teste físico

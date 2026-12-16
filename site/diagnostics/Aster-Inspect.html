@@ -1,0 +1,130 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>Aster · Hardware diagnostics</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--muted:#a5b2c9;--teal:#64e6ca;--line:#2b364d;--amber:#f5c488}
+body{margin:0;background:#0c111d;color:#f4f7ff;font:16px/1.5 system-ui,sans-serif}
+main{max-width:950px;margin:auto;padding:0 24px 44px}header,nav,summary{display:flex;align-items:center;gap:12px}
+header{padding:22px 0;border-bottom:1px solid var(--line)}strong{font-size:21px;letter-spacing:-.05em}
+header span{color:var(--muted);font-size:14px}header button{margin-left:auto}
+h1{font-size:clamp(30px,5vw,52px);font-weight:590;line-height:1.1;letter-spacing:-.055em;margin:24px 0 10px}
+h2{font-size:20px;letter-spacing:-.025em;margin:0}p{color:var(--muted);max-width:680px;margin:8px 0 18px}
+textarea{width:100%;background:#101828;border:1px solid #3a475e;border-radius:14px;padding:16px;color:inherit;font:14px/1.45 ui-monospace,monospace}
+button,label{border-radius:20px;font:inherit;font-weight:550;font-size:14px;padding:9px 16px;background:#202b40;color:inherit;cursor:pointer;border:0}
+button:hover,label:hover{filter:brightness(1.15)}:focus-visible{outline:2px solid var(--amber);outline-offset:3px}
+nav{flex-wrap:wrap;margin-top:12px}#run{background:var(--teal);color:#092525}#reset{background:transparent;color:var(--muted);margin-left:auto}
+aside{margin-top:28px;padding:20px 22px;background:#221f24;border:1px solid #594435;border-radius:16px}
+aside h2{color:var(--amber)}aside p{font-size:15px;color:#dfd5cf;margin-bottom:0;max-width:760px}
+#message{font-size:14px;margin:12px 0;color:var(--amber)}
+#items{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:12px}
+article{background:#141d2e;border:1px solid var(--line);border-radius:14px;padding:15px 18px}
+article p{font-size:14px;margin:7px 0;white-space:pre-line;overflow-wrap:anywhere}
+article span{display:inline-block;font-size:12px;font-weight:600;color:var(--teal);margin-bottom:5px}
+article.missing span{color:var(--amber)}#model{word-break:break-word;margin:20px 0 12px}
+footer{font-size:13px;color:var(--muted);border-top:1px solid var(--line);margin-top:30px;padding-top:16px}
+@media(max-width:480px){main{padding:0 16px 24px}header span{display:none}button,label{padding:9px 12px}nav{gap:6px}}
+</style>
+<main>
+<header>
+<svg width="38" height="38" viewBox="20 20 68 68" aria-hidden="true"><path fill="#61e6cc" d="M54 23 61 43 81 36 66 54 81 72 61 65 54 85 47 65 27 72 42 54 27 36 47 43Z"/><path fill="#5554e9" d="M54 42 66 54 54 66 42 54Z"/></svg>
+<strong>Aster</strong><span>Android · ARM64</span><button id="lang">Português</button>
+</header>
+<h1 id="title"></h1><p id="about"></p>
+<textarea rows="5" id="source" spellcheck="false" autocomplete="off" maxlength="262144" aria-labelledby="title"></textarea>
+<nav><button id="run"></button><input type="file" id="file" hidden accept="text/plain,.log,.txt"><button id="load"></button><button id="reset"></button></nav>
+<p id="message" role="status"></p>
+<aside><h2 id="locked"></h2><p id="why"></p></aside>
+<h2 id="model"></h2><div id="items"></div>
+<footer id="privacy"></footer>
+</main>
+<script>
+'use strict';
+const el=id=>document.getElementById(id);
+let pt=false;
+const tr=(a,b)=>pt?b:a;
+function parseReport(raw) {
+ const s=raw.replace(/\r/g,'');
+ const lines=s.split('\n').map(l=>l.trim()).filter(l=>l.length<1024);
+ const matches=re=>Array.from(new Set(lines.filter(x=>re.test(x)))).slice(0,16);
+ const has=re=>lines.some(x=>re.test(x));
+ const prop=k=>{let t=lines.find(x=>x.startsWith(k+'='));return t?t.slice(k.length+1):'';};
+ const model=prop('ro.product.model');
+ const modes=matches(/^DSI \d+x\d+ \d+ Hz/);
+ return {
+   valid:has(/^Kernel \S+ (aarch64|arm64)$/)&&has(/^uid=\d+ kgsl=/)&&has(/^Direct KMS: /),
+   model, soc:prop('ro.soc.model'),os:prop('ro.build.version.release'),
+   kernel:matches(/^Kernel /),modes,
+   native:modes.some(m=>/^DSI 1440x3120 120 Hz/.test(m)),
+   gpu:matches(/^(\/dev\/dri\/(renderD|card)\d+ readable|ro\.hardware\.(vulkan|egl)=)/),
+   kgsl:has(/^uid=\d+ kgsl=readable /),
+   input:matches(/^event\d+ touch x=/),
+   power:matches(/^\S+ type=Battery capacity=\d+$/i),
+   backlight:matches(/^\S+ brightness=\d+ max_brightness=\d+$/),
+   thermal:matches(/^thermal_zone\d+ type=.+ temp=-?\d+$/),
+   buttons:matches(/^event\d+ (power key|volume up=)/),
+   chord:has(/^Return chord: observed$/)&&has(/^Rehearsal result=1 /),
+   pal:has(/PAL library=present, ABI unknown/),
+   services:matches(/^init\.svc\..+=running$/),
+   denied:matches(/Permission denied|Operation not permitted/i)
+ };
+}
+function show(id,text){el(id).textContent=text}
+function card(title,ok,body) {
+ const a=document.createElement('article');
+ if(!ok)a.className='missing';
+ for (const [type,text] of [['span',ok?tr('Observed','Observado'):tr('Unverified','Sem confirmação')],['h2',title],['p',body]]){
+   const tag=document.createElement(type);tag.textContent=text;a.append(tag);
+ }
+ el('items').append(a);
+}
+function render() {
+ el('items').replaceChildren();show('model','');show('message','');
+ const raw=el('source').value;
+ if(!raw.trim())return;
+ const d=parseReport(raw);
+ if(!d.valid){show('message',tr('Use a complete text report from aster-probe.','Use o relatório de texto completo do aster-probe.'));return;}
+ show('model',[d.model,d.soc,d.os&&'Android '+d.os].filter(Boolean).join(' · ')||'Android');
+ const empty=tr('No readable data in this report.','Nenhum dado legível no relatório.');
+ const rows=(title,items)=>card(title,items.length>0,items.join('\n')||empty);
+ rows('Kernel',d.kernel);
+ card(tr('Target panel mode','Modo de tela desejado'),d.native,'1440 × 3120 · 120 Hz\n'+tr('The advertised mode does not predict FPS.','A frequência anunciada não garante o FPS.'));
+ rows(tr('Internal display','Tela interna'),d.modes);
+ rows('DRM / GPU',d.gpu.concat(d.kgsl?['KGSL']:[]));rows(tr('Touch','Toque'),d.input);
+ rows(tr('Backlight','Brilho'),d.backlight);rows(tr('Battery','Bateria'),d.power);
+ rows(tr('Buttons','Botões'),d.buttons);
+ card(tr('Volume rehearsal','Ensaio de volume'),d.chord,d.chord?tr('The worker stopped. One UI stayed active.','O processo de teste parou. A One UI continuou ativa.'):tr('Needs a successful --check-chord report.','Requer um relatório bem-sucedido com --check-chord.'));
+ card(tr('Audio library','Biblioteca de áudio'),d.pal,d.pal?tr('PAL present. Compatibility is unknown.','PAL presente. Compatibilidade desconhecida.'):empty);
+ rows(tr('Thermal sensors','Sensores térmicos'),d.thermal);rows(tr('Android services','Serviços do Android'),d.services);
+ if(d.denied.length)show('message',tr('Some reads were denied. Keep Android security settings enabled.','Algumas leituras foram negadas. Mantenha as proteções do Android ativas.'));
+}
+function language() {
+ document.documentElement.lang=pt?'pt-BR':'en';
+ show('lang',tr('Português','English'));
+ show('title',tr('Hardware diagnostics','Diagnóstico de hardware'));
+ show('about',tr('Open the report saved by aster-probe or paste its text. The reader works offline on your phone or computer.','Abra o relatório salvo pelo aster-probe ou cole o texto. O leitor funciona offline no celular e no computador.'));
+ el('source').placeholder=tr('Paste the report here…','Cole o relatório aqui…');
+ show('run',tr('Analyze report','Analisar'));show('load',tr('Open file','Abrir arquivo'));show('reset',tr('Clear','Limpar'));
+ show('locked',tr('Direct KMS is locked','Direct KMS bloqueado'));
+ show('why',tr('Keep using App Mode. This report cannot confirm display handoff, audio routing or recovery of One UI. The reader cannot activate KMS.','Continue usando App Mode. O relatório não comprova a transferência da tela, a rota de áudio nem a restauração da One UI. O leitor não ativa o KMS.'));
+ show('privacy',tr('All processing stays in this tab. No uploads or persistent storage.','O processamento fica nesta aba. O leitor não envia nem salva os dados.'));
+ render();
+}
+el('lang').onclick=()=>{pt=!pt;language()};
+el('load').onclick=()=>el('file').click();
+el('run').onclick=render;
+el('source').oninput=()=>{el('items').replaceChildren();show('message','');show('model','')};
+el('reset').onclick=()=>{el('file').value='';el('source').value='';render()};
+el('file').onchange=async e=>{
+ const f=e.target.files[0]; if(!f)return;
+ el('source').value='';render();
+ if(f.size>262144){show('message',tr('File exceeds 256 KiB.','Arquivo maior que 256 KiB.'));return;}
+ try {el('source').value=await f.text();render()}catch(_){show('message',tr('Cannot read the file.','Falha ao abrir o arquivo.'))}
+};
+language();
+</script>
+</html>
