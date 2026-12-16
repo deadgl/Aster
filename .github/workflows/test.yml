@@ -145,6 +145,8 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - name: Android translations
         if: needs.plan.outputs.android == 'true'
         run: |
@@ -154,11 +156,37 @@ jobs:
       # which does not read everything a newer bash does (a case inside a command substitution).
       - name: Scripts as bash 3.2 reads them
         if: needs.plan.outputs.bash32 == 'true'
+        shell: bash
         run: |
-          docker run --rm -v "$PWD":/r:ro bash:3.2 bash -c '
-            status=0
-            for f in $(find /r/scripts /r/gpu -name "*.sh"); do bash -n "$f" || status=1; done
-            exit $status'
+          set -euo pipefail
+          # Build the same parser without depending on Docker Hub pull quotas.
+          if ! command -v bison >/dev/null; then
+            sudo apt-get update -q
+            sudo apt-get install -y -q bison
+          fi
+          tmp=$(mktemp -d "$RUNNER_TEMP/bash32.XXXXXXXX")
+          trap 'rm -rf "$tmp"' EXIT
+          (
+            cd "$tmp"
+            archive=bash-3.2.57.tar.gz
+            digest=3fa9daf85ebf35068f090ce51283ddeeb3c75eb5bc70b1a4a7cb05868bfe06a4
+            for base in https://ftp.gnu.org/gnu/bash https://mirrors.kernel.org/gnu/bash; do
+              if curl -fsSL --proto '=https' --retry 2 --connect-timeout 10 --max-time 45 -o "$archive" "$base/$archive"; then
+                break
+              fi
+            done
+            echo "$digest  $archive" | sha256sum -c -
+            tar -xzf "$archive"
+            cd bash-3.2.57
+            export LC_ALL=C
+            CFLAGS="-O0 -std=gnu89 -fcommon -fwrapv" ./configure --quiet --disable-nls --without-bash-malloc --disable-readline
+            make YACC='bison -y' CFLAGS_FOR_BUILD=-std=gnu89 bash > "$tmp/build.log" 2>&1 ||
+              { tail -80 "$tmp/build.log"; exit 1; }
+          )
+          parser="$tmp/bash-3.2.57/bash"
+          "$parser" --version
+          find scripts gpu -type f -name '*.sh' -print0 |
+            xargs -0 -n1 env -i PATH=/usr/bin:/bin LC_ALL=C "$parser" --noprofile --norc -n --
       - name: SurfaceFlinger timestamp tests
         if: needs.plan.outputs.gpu_perf == 'true'
         run: python3 -m unittest discover -s gpu/perf
