@@ -9,7 +9,8 @@
 *{box-sizing:border-box}
 :root{color-scheme:dark;--muted:#a5b2c9;--teal:#64e6ca;--line:#2b364d;--amber:#f5c488}
 body{margin:0;background:#0c111d;color:#f4f7ff;font:16px/1.5 system-ui,sans-serif}
-main{max-width:950px;margin:auto;padding:0 24px 44px}header,nav,summary{display:flex;align-items:center;gap:12px}
+main{max-width:950px;margin:auto;padding:0 24px 44px}header,nav{display:flex;align-items:center;gap:12px}
+summary{cursor:pointer;font-size:14px;color:var(--teal);margin-top:10px}
 header{padding:22px 0;border-bottom:1px solid var(--line)}strong{font-size:21px;letter-spacing:-.05em}
 header span{color:var(--muted);font-size:14px}header button{margin-left:auto}
 h1{font-size:clamp(30px,5vw,52px);font-weight:590;line-height:1.1;letter-spacing:-.055em;margin:24px 0 10px}
@@ -48,30 +49,71 @@ const el=id=>document.getElementById(id);
 let pt=false;
 const tr=(a,b)=>pt?b:a;
 function parseReport(raw) {
- const s=raw.replace(/\r/g,'');
- const lines=s.split('\n').map(l=>l.trim()).filter(l=>l.length<1024);
- const matches=re=>Array.from(new Set(lines.filter(x=>re.test(x)))).slice(0,16);
+ // Never combine a previous run's privileges or successful button test with
+ // another run. The optional namespace result follows the inventory.
+ const runs=raw.replace(/\r/g,'').split(/^(?=Kernel \S+ (?:aarch64|arm64)$)/m);
+ const lines=runs.at(-1).split('\n').map(l=>l.trim()).filter(l=>l.length<1024);
+ // The input already has a 256 KiB limit. A single DSI connector can advertise
+ // more than 16 modes, and important sensors can appear at the end of a report.
+ const matches=re=>Array.from(new Set(lines.filter(x=>re.test(x))));
  const has=re=>lines.some(x=>re.test(x));
  const prop=k=>{let t=lines.find(x=>x.startsWith(k+'='));return t?t.slice(k.length+1):'';};
  const model=prop('ro.product.model');
- const modes=matches(/^DSI \d+x\d+ \d+ Hz/);
+ const modes=matches(/^DSI \d+x\d+ \d+ Hz(?: preferred)?$/);
+ const backlight=matches(/^\S+ brightness=\d+ max_brightness=\d+$/).filter(row=>{
+   const [,level,max]=row.match(/brightness=(\d+) max_brightness=(\d+)$/);
+   return Number.isSafeInteger(+max)&&+max>0&&+level<=+max;
+ });
+ const thermal=matches(/^thermal_zone\d+ type=.+ temp=-?\d+$/).filter(row=>!row.endsWith(' temp=-273000'));
+ const buttons=matches(/^event\d+ (power key|volume up=[01] down=[01])$/);
+ const up=buttons.some(x=>x.includes('up=1')),down=buttons.some(x=>x.includes('down=1'));
+ const split=up&&down&&!buttons.some(x=>x.endsWith('up=1 down=1'));
+ const chordIndex=lines.findLastIndex(x=>x.startsWith('Return chord:'));
+ const namespace=lines.filter(x=>/^(Private namespace verified, child exited\.|Namespace check (failed\.|unavailable\..*))$/.test(x)).at(-1);
  return {
    valid:has(/^Kernel \S+ (aarch64|arm64)$/)&&has(/^uid=\d+ kgsl=/)&&has(/^Direct KMS: /),
    model, soc:prop('ro.soc.model'),os:prop('ro.build.version.release'),
-   kernel:matches(/^Kernel /),modes,
+   kernel:matches(/^Kernel /),modes,uid:lines.find(x=>/^uid=\d+ kgsl=/.test(x))?.split(' ')[0],
+   dsi:matches(/^id=\d+ type=16 encoder=\d+ connected=1$/),
    native:modes.some(m=>/^DSI 1440x3120 120 Hz/.test(m)),
    gpu:matches(/^(\/dev\/dri\/(renderD|card)\d+ readable|ro\.hardware\.(vulkan|egl)=)/),
    kgsl:has(/^uid=\d+ kgsl=readable /),
    input:matches(/^event\d+ touch x=/),
    power:matches(/^\S+ type=Battery capacity=\d+$/i),
-   backlight:matches(/^\S+ brightness=\d+ max_brightness=\d+$/),
-   thermal:matches(/^thermal_zone\d+ type=.+ temp=-?\d+$/),
-   buttons:matches(/^event\d+ (power key|volume up=)/),
-   chord:has(/^Return chord: observed$/)&&has(/^Rehearsal result=1 /),
+   backlight,thermal,buttons,split,
+   chord:chordIndex>0&&lines[chordIndex]==='Return chord: observed'&&lines[chordIndex-1].startsWith('Rehearsal result=1 '),
+   namespace:namespace?.startsWith('Private namespace'),
    pal:has(/PAL library=present, ABI unknown/),
    services:matches(/^init\.svc\..+=running$/),
    denied:matches(/Permission denied|Operation not permitted/i)
  };
+}
+function modeLines(modes) {
+ const resolutions=new Map();
+ for(const row of modes){
+   const [,size,rate]=row.split(' ');
+   if(!resolutions.has(size))resolutions.set(size,new Set());
+   resolutions.get(size).add(rate);
+ }
+ const rows=Array.from(resolutions,([size,hz])=>size.replace('x',' × ')+' · '+Array.from(hz).join(', ')+' Hz');
+ for(const row of modes.filter(x=>x.endsWith(' preferred'))){
+   rows.push(tr('Preferred','Preferido')+' · '+row.slice(4,-10).replace('x',' × '));
+ }
+ return rows;
+}
+function temperatureLines(rows){
+ const results=[];
+ for(const [name,pattern] of [['CPU',/^cpu(?:ss)?(?:-|$)/i],['GPU',/^gpu(?:ss)?(?:-|$)/i],[tr('Battery','Bateria'),/^battery$/i]]){
+   const values=[];
+   for(const row of rows){
+     const [,sensor,raw]=row.match(/ type=(.+) temp=(-?\d+)$/);
+     if(pattern.test(sensor)&&Number.isSafeInteger(+raw))values.push(+raw/1000);
+   }
+   if(!values.length)continue;
+   const range=[...new Set([Math.min(...values),Math.max(...values)])];
+   results.push(name+' · '+range.map(v=>v.toLocaleString(pt?'pt-BR':'en-US')).join(' – ')+' °C');
+ }
+ return results;
 }
 function show(id,text){el(id).textContent=text}
 function card(title,ok,body) {
@@ -81,6 +123,7 @@ function card(title,ok,body) {
    const tag=document.createElement(type);tag.textContent=text;a.append(tag);
  }
  el('items').append(a);
+ return a;
 }
 function render() {
  el('items').replaceChildren();show('model','');show('message','');
@@ -91,15 +134,23 @@ function render() {
  show('model',[d.model,d.soc,d.os&&'Android '+d.os].filter(Boolean).join(' · ')||'Android');
  const empty=tr('No readable data in this report.','Nenhum dado legível no relatório.');
  const rows=(title,items)=>card(title,items.length>0,items.join('\n')||empty);
- rows('Kernel',d.kernel);
- card(tr('Target panel mode','Modo de tela desejado'),d.native,'1440 × 3120 · 120 Hz\n'+tr('The advertised mode does not predict FPS.','A frequência anunciada não garante o FPS.'));
- rows(tr('Internal display','Tela interna'),d.modes);
- rows('DRM / GPU',d.gpu.concat(d.kgsl?['KGSL']:[]));rows(tr('Touch','Toque'),d.input);
+ rows('Kernel',d.kernel.concat(d.uid));
+ card(tr('Target panel mode','Modo de tela desejado'),d.native,'1440 × 3120 · 120 Hz\n'+tr('Listed modes do not confirm the active refresh rate or FPS.','A lista de modos não confirma a frequência em uso nem o FPS.'));
+ rows(tr('Internal display','Tela interna'),d.dsi.concat(modeLines(d.modes)));
+ rows('DRM / GPU',d.gpu.concat(d.kgsl?['KGSL']:[]));
+ rows(tr('Touch','Toque'),d.input.concat(d.input.length>1?[tr('Multiple candidates. The primary input is unverified.','Há vários candidatos. A entrada principal segue sem confirmação.')]:[]));
  rows(tr('Backlight','Brilho'),d.backlight);rows(tr('Battery','Bateria'),d.power);
- rows(tr('Buttons','Botões'),d.buttons);
+ rows(tr('Buttons','Botões'),d.buttons.concat(d.split?[tr('Volume keys use separate devices.','Os botões de volume usam dispositivos separados.')]:[]));
  card(tr('Volume rehearsal','Ensaio de volume'),d.chord,d.chord?tr('The worker stopped. One UI stayed active.','O processo de teste parou. A One UI continuou ativa.'):tr('Needs a successful --check-chord report.','Requer um relatório bem-sucedido com --check-chord.'));
  card(tr('Audio library','Biblioteca de áudio'),d.pal,d.pal?tr('PAL present. Compatibility is unknown.','PAL presente. Compatibilidade desconhecida.'):empty);
- rows(tr('Thermal sensors','Sensores térmicos'),d.thermal);rows(tr('Android services','Serviços do Android'),d.services);
+ if(d.namespace!==undefined)card(tr('Private namespace','Namespace privado'),d.namespace,d.namespace?tr('Child exited after the isolation test.','O processo de teste terminou após o isolamento.'):tr('Isolation could not be verified.','Não foi possível verificar o isolamento.'));
+ const thermal=card(tr('Thermal sensors','Sensores térmicos'),d.thermal.length>0,d.thermal.length?temperatureLines(d.thermal).join('\n'):empty);
+ if(d.thermal.length){
+   const details=document.createElement('details'),summary=document.createElement('summary'),p=document.createElement('p');
+   summary.textContent=tr('Sensor readings','Leituras dos sensores')+' ('+d.thermal.length+')';
+   p.textContent=d.thermal.join('\n');details.append(summary);details.append(p);thermal.append(details);
+ }
+ rows(tr('Android services','Serviços do Android'),d.services);
  if(d.denied.length)show('message',tr('Some reads were denied. Keep Android security settings enabled.','Algumas leituras foram negadas. Mantenha as proteções do Android ativas.'));
 }
 function language() {

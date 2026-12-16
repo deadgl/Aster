@@ -28,6 +28,38 @@ assert.equal(d.buttons.length,2);
 assert.equal(context.parseReport('DSI 1440x3120 120 Hz').valid,false);
 assert.equal(context.parseReport(sample.replace('120 Hz','60 Hz')).native,false);
 assert.equal(context.parseReport(sample.replace('result=1','result=2')).chord,false);
+// A high-mode-count panel, two sources of ABS_MT and separate physical
+// volume keys. Deliberately vary device IDs and place the target mode last.
+const modes=['720x1560','1080x2340','1440x3120'].flatMap(size=>
+ [10,24,30,48,60,80,120].map(hz=>'DSI '+size+' '+hz+' Hz'));
+const dense=sample.replace('DSI 1440x3120 120 Hz preferred',
+ ['id=101 type=15 encoder=0 connected=1','id=411 type=16 encoder=251 connected=1',
+  'id=433 type=16 encoder=0 connected=0',...modes].join('\n')+' preferred')
+ .replace('event1 volume up=1 down=1','event4 volume up=1 down=0\nevent9 volume up=0 down=1\nevent8 touch x=0..1023 y=0..1023')
+ .replace('panel0-backlight','alias brightness=0 max_brightness=0\nbogus brightness=25 max_brightness=10\npanel0-backlight')
+ .replace('thermal_zone6 type=case temp=31000',[
+   ...Array.from({length:24},(_,i)=>'thermal_zone'+i+' type=cpu-'+i+' temp='+(38000+i*1000)),
+   'thermal_zone24 type=gpuss-3 temp=43500','thermal_zone25 type=gpuss-1 temp=-273000',
+   'thermal_zone26 type=battery temp=32500'].join('\n'));
+const many=context.parseReport(dense);
+assert.equal(many.modes.length,21);
+assert(many.native&&many.split&&many.chord&&!d.split);
+assert.equal(many.input.length,2);
+assert.equal(many.dsi.length,1);
+assert(many.dsi[0].includes('id=411 '));
+assert.equal(many.backlight.length,1);
+assert.equal(many.thermal.length,26);
+assert.equal(context.modeLines(many.modes).length,4);
+assert.equal(context.modeLines(many.modes).at(-1),'Preferred · 1440 × 3120 120 Hz');
+assert.equal(context.temperatureLines(many.thermal).join(' '),'CPU · 38 – 61 °C GPU · 43.5 °C Battery · 32.5 °C');
+assert.equal(context.parseReport(dense+'\n'+sample.replace('result=1','result=3')).chord,false);
+const unprivileged=context.parseReport(dense.replace('uid=2000','uid=0')+'\n'+sample.replace('120 Hz','30 Hz'));
+assert.equal(unprivileged.uid,'uid=2000');
+assert(!unprivileged.native&&!unprivileged.split);
+assert(!context.parseReport(dense+'\nKernel 6.1.0 arm64\n').valid);
+assert.equal(context.parseReport(dense+'\nPrivate namespace verified, child exited.\nNamespace check failed.').namespace,false);
+assert.equal(context.parseReport(dense+'\nPrivate namespace verified, child exited.').namespace,true);
+assert.equal(d.namespace,undefined);
 el('source').value=sample;
 el('run').onclick();
 assert.equal(el('items').children.length,12);
@@ -35,6 +67,12 @@ assert(el('model').textContent.includes('SM-S928B'));
 el('lang').onclick();
 assert.equal(document.documentElement.lang,'pt-BR');
 assert(el('locked').textContent.includes('bloqueado'));
+el('source').value=dense+'\nPrivate namespace verified, child exited.';
+el('run').onclick();
+const displayed=el('items').children.map(card=>card.children[2].textContent).join('\n');
+for(const label of ['32,5 °C','Preferido','separados','isolamento','vários candidatos'])assert(displayed.includes(label),label);
+assert(!displayed.includes('max_brightness=0'));
+assert.equal(el('items').children.length,13);
 el('source').value=sample.replace('kgsl=readable','kgsl=not readable')+'\n/dev/input unavailable (Permission denied)';
 el('run').onclick();
 assert(el('message').textContent.includes('negadas'));
