@@ -39,6 +39,16 @@ class TestIOSReuse(unittest.TestCase):
     def test_sources_and_recipe(self):
         for name, allowed in (("guest/f.c", False), ("gpu/bundle/x", False),
                               ("scripts/build-camera.sh", False), ("kernel/x.h", False),
+                              ("scripts/build-gpu.sh", False), ("scripts/gpu-sources.sh", False),
+                              ("gpu/env.sh", False), ("gpu/sources.lock", False),
+                              ("kernel/display_link.h", False), ("kernel/hostlink.h", False),
+                              ("kernel/gpu_link.h", False), ("guest/share/Folder.m", False),
+                              ("gpu/patches/reims-vgpu/series", False),
+                              ("gpu/patches/metal2vulkan/series", True),
+                              ("app/AndroidManifest.xml", True), ("tools/fwprep/launchd.go", True),
+                              ("kernel/proc.cpp", True), ("kernel/proc.h", True),
+                              ("tests/guest/issetugid.c", True), ("gpu/host/gpu-host.cpp", True),
+                              ("tests/a\0guest/b", False), ("new/unknown", False),
                               ("oneos/src/example.c", True), ("scripts/build-kms.sh", True)):
             with patch.object(ios, "command", side_effect=[b"", name.encode()+b"\0"]), \
                  patch.object(ios, "recipe", return_value="stable"):

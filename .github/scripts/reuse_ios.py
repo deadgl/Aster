@@ -13,6 +13,26 @@ import zipfile
 WORKFLOW = ".github/workflows/apk.yml"
 OUT = Path("build/ios/ios.tar")
 
+# Only the ios job's archive is reused. The Android binaries, GPU host,
+# metal2vulkan and host/guest test programs are built in separate jobs.
+# build-gpu.sh bundle uses reims-vgpu, gpu/bundle and the pinned wire ABI.
+# Keep the shared protocol headers and all new build inputs out of this list.
+NON_IOS_DIRS = ("site/", "docs/", "oneos/", "app/", "tests/", "tools/fwprep/",
+                "gpu/host/", "gpu/patches/metal2vulkan/", ".github/prompts/",
+                ".github/upstream-disabled/")
+NON_IOS_FILES = {
+    WORKFLOW, ".github/scripts/reuse_ios.py", ".github/scripts/test_reuse_ios.py",
+    ".github/PULL_REQUEST_TEMPLATE.md", ".github/scripts/pr-review.cjs",
+    ".github/scripts/pr-review.test.cjs", "scripts/build-kms.sh", "scripts/boot-gpu.sh",
+    "scripts/test-guest.sh", "scripts/test-host.sh", "scripts/test_host_wrapper.py",
+    "CREDITS-ASTER.md", "README.md", "gpu/README.md",
+    # Private ikernel implementation headers. The iOS targets include none of
+    # these. Treat unfamiliar headers as potential shared protocol changes.
+    "kernel/avc.h", "kernel/cred.h", "kernel/iosurface.h", "kernel/ipc.h",
+    "kernel/proc.h", "kernel/signals.h", "kernel/threads.h", "kernel/trap.h",
+    "kernel/vm.h", "kernel/wifi.h",
+}
+
 
 def command(*args):
     return subprocess.check_output(args, timeout=45)
@@ -31,15 +51,13 @@ def same_inputs(rev):
     if not re.fullmatch("[0-9a-f]{40}", rev):
         return False
     command("git", "merge-base", "--is-ancestor", rev, "HEAD")
-    # The guest, Metal, kernel headers, build tools, source locks and patches
-    # must match. Fail conservatively on any new dependency outside this list.
+    # --no-renames also checks the original path of a moved guest input.
     changes = command("git", "diff", "--no-renames", "--name-only", "-z", rev, "HEAD").decode()
-    allowed = {WORKFLOW, ".github/scripts/reuse_ios.py", ".github/scripts/test_reuse_ios.py",
-               "scripts/build-kms.sh"}
     for name in changes.split("\0"):
-        if name and name not in allowed and not name.startswith(("site/", "docs/", "oneos/")):
-            if name not in {"CREDITS-ASTER.md", "README.md"}:
-                return False
+        if not name or name in NON_IOS_FILES or name.startswith(NON_IOS_DIRS):
+            continue
+        if not re.fullmatch(r"kernel/[^/]+\.cpp", name):
+            return False
     return recipe(rev) == recipe("HEAD")
 
 
