@@ -672,6 +672,7 @@ public final class SettingsActivity extends Activity {
         if (current.ios()) packages(current);
         LinearLayout hw = group(getString(R.string.aster_hardware));
         row(hw,getString(R.string.aster_probe),getString(R.string.aster_readonly),v -> inspectHardware());
+        row(hw,getString(R.string.aster_kms_lab),getString(R.string.aster_kms_lab_detail),v -> openLab());
         g = group(getString(R.string.aster_logs));
         if (current == Device.PHONE) {
             row(g,getString(R.string.aster_log),null,v -> {
@@ -720,6 +721,27 @@ public final class SettingsActivity extends Activity {
             AppLanguage.saveGuest(this, AppLanguage.TAGS[which]);
             render();
         });
+    }
+
+    private void openLab() {
+        String lab="io.github.deadgl.aster.kms";
+        int match=getPackageManager().checkSignatures(getPackageName(),lab);
+        if (match==android.content.pm.PackageManager.SIGNATURE_MATCH) {
+            try {
+                startActivity(new Intent(Intent.ACTION_MAIN).setClassName(lab,lab+".LabActivity"));
+                return;
+            } catch (ActivityNotFoundException | SecurityException unavailable) {
+                // The companion may have been uninstalled between the checks.
+            }
+        } else if (match!=android.content.pm.PackageManager.SIGNATURE_UNKNOWN_PACKAGE) {
+            message(R.string.aster_kms_lab,getString(R.string.aster_kms_lab_mismatch));
+            return;
+        }
+        Dialogs.builder(this).setTitle(R.string.aster_kms_lab)
+            .setMessage(R.string.aster_kms_lab_install)
+            .setNegativeButton(android.R.string.cancel,null)
+            .setPositiveButton(R.string.about_releases,(d,i) ->
+                UpdateCheck.open(this,SOURCE+"/releases?q=kms-lab")).show();
     }
 
     private void inspectHardware() {

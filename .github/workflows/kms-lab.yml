@@ -1,0 +1,118 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+name: Aster KMS Lab Alpha
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'oneos/lab/**'
+      - 'oneos/tests/lab*.c'
+      - 'oneos/tests/TrialPolicyTest.java'
+      - 'oneos/src/device_route.h'
+      - 'oneos/src/recovery.h'
+      - 'oneos/src/supervisor.h'
+      - '.github/workflows/kms-lab.yml'
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: kms-lab-${{ github.sha }}
+  cancel-in-progress: false
+jobs:
+  lab:
+    if: github.repository == 'deadgl/Aster' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Compile ARM64 and run policy, recovery and DRM tests
+        run: |
+          sdk="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          export ANDROID_NDK="$ANDROID_HOME/ndk/29.0.14206865"
+          [ -d "$ANDROID_NDK" ] || "$sdk" 'ndk;29.0.14206865' >/dev/null
+          [ -f "$ANDROID_HOME/platforms/android-37.0/android.jar" ] || "$sdk" 'platforms;android-37.0' >/dev/null
+          export VERSION_CODE=$((10000+$(git rev-list --count HEAD)))
+          export VERSION_NAME="0.1-alpha-$(git rev-parse --short HEAD)"
+          bash oneos/lab/build.sh
+      - name: Sign and check the standalone APK
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
+        run: |
+          set -euo pipefail
+          umask 077
+          key="$RUNNER_TEMP/aster-lab.p12"
+          trap 'rm -f "$key"' EXIT
+          printf '%s' "$KEYSTORE" | tr -d '[:space:]' | base64 -d > "$key"
+          unset KEYSTORE
+          pin=$(cat scripts/aster-cert.sha256)
+          test "$(keytool -exportcert -alias aster -keystore "$key" -storepass android | sha256sum | cut -d' ' -f1)" = "$pin"
+          bt=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
+          mkdir out
+          apk=out/Aster-KMS-Lab-arm64.apk
+          "$bt/apksigner" sign --ks "$key" --ks-pass pass:android --key-pass pass:android --out "$apk" build/kms-lab/unsigned.apk
+          "$bt/apksigner" verify --print-certs "$apk" | grep -F "certificate SHA-256 digest: $pin"
+          "$bt/zipalign" -c -P 16 4 "$apk"
+          (cd out; sha256sum Aster-KMS-Lab-arm64.apk | tee SHA256SUMS)
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Aster-KMS-Lab-arm64
+          path: |
+            out/Aster-KMS-Lab-arm64.apk
+            out/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 30
+  alpha:
+    needs: lab
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: Aster-KMS-Lab-arm64
+      - name: Publish a separate hardware Alpha
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          apk=Aster-KMS-Lab-arm64.apk
+          test "$(sha256sum "$apk")" = "$(cat SHA256SUMS)"
+          digest=$(cut -d ' ' -f1 SHA256SUMS)
+          tag="kms-lab-${GITHUB_SHA:0:8}-${digest:0:12}"
+          title="Aster KMS Lab Alpha 0.1-${GITHUB_SHA:0:7}"
+          cat > notes <<EOF
+          Experimental ARM64 companion for Android 13 and newer. Install **$apk** independently of Aster. Only the lab needs an existing root grant. The iOS guest does not run in this app.
+
+          **Start with Check device with root.** A blocked check is a valid outcome. Leave Android services and security settings alone. A separate, manually armed test can submit real atomic DRM updates on an idle overlay for three seconds. A kernel hang could require a restart and loss of temporary root.
+
+          This build has no full iOS handoff. Physical compatibility is unverified. It stays Alpha even if the main Aster APK becomes Beta.
+
+          [Instructions and recovery](https://github.com/$GH_REPO/blob/$GITHUB_SHA/oneos/lab/README.md) · [Build](https://github.com/$GH_REPO/actions/runs/$GITHUB_RUN_ID)
+
+          APK SHA-256 \`$digest\`
+          EOF
+          if ! gh release view "$tag" --json databaseId >/dev/null 2>&1; then
+            gh release create "$tag" --target "$GITHUB_SHA" --draft --prerelease --latest=false --title "$title" --notes-file notes
+          fi
+          gh release view "$tag" --json databaseId,isDraft,isPrerelease,targetCommitish,name > state
+          jq -e --arg sha "$GITHUB_SHA" --arg name "$title" '.isPrerelease and .targetCommitish==$sha and .name==$name' state
+          id=$(jq .databaseId state)
+          for f in "$apk" SHA256SUMS; do
+            api="repos/$GH_REPO/releases/$id/assets"
+            if ! gh api "$api" | jq -e --arg f "$f" 'any(.[]; .name==$f)' >/dev/null; then
+              jq -e '.isDraft' state
+              gh release upload "$tag" "$f"
+            fi
+            sha=$(sha256sum "$f" | cut -d ' ' -f1)
+            gh api "$api" | jq -e --arg f "$f" --arg d "sha256:$sha" 'any(.[]; .name==$f and .state=="uploaded" and .digest==$d)'
+          done
+          if jq -e '.isDraft' state >/dev/null; then
+            gh api -X PATCH "repos/$GH_REPO/releases/$id" -F draft=false -F prerelease=true -f make_latest=false --jq '.html_url'
+          fi
+          gh api "repos/$GH_REPO/releases/tags/$tag" | jq -e '.prerelease and (.draft|not) and (.assets|length)==2'

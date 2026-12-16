@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="io.github.deadgl.aster.kms">
+    <uses-sdk android:minSdkVersion="33" android:targetSdkVersion="37"/>
+    <!-- Separate UID, no network, storage, receiver, provider, service or boot hook. -->
+    <application android:label="Aster KMS Lab" android:allowBackup="false"
+        android:extractNativeLibs="true" android:icon="@drawable/mark"
+        android:theme="@android:style/Theme.Material.NoActionBar">
+        <activity android:name=".LabActivity" android:exported="true"
+            android:screenOrientation="portrait" android:launchMode="singleTop">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

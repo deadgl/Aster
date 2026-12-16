@@ -31,6 +31,10 @@
     <string name="aster_display">Display</string>
     <string name="aster_gpu">GPU Renderer</string>
     <string name="aster_hardware">Hardware Diagnostics</string>
+    <string name="aster_kms_lab">Aster KMS Lab</string>
+    <string name="aster_kms_lab_detail">Alpha · Separate root app for a three-second DRM overlay test</string>
+    <string name="aster_kms_lab_install">Install Aster-KMS-Lab-arm64.apk from a KMS Lab Alpha release. The separate app requests root only when you start a check. Aster and the guest do not need root. A driver hang may require a restart.</string>
+    <string name="aster_kms_lab_mismatch">The installed KMS Lab has a different signature. It was not opened.</string>
     <string name="aster_probe">Inspect hardware</string>
     <string name="aster_readonly">Read-only · No root or display changes</string>
     <string name="aster_recovery">Recovery</string>

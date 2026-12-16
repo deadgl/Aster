@@ -10,6 +10,8 @@ Aster runs iOS userspace in an ordinary ARM64 Android app. The source tracks [ti
 
 ## Install and check the baseline
 
+For a physical DRM test, see [Aster KMS Lab Alpha](oneos/lab/README.md). This separately installed APK requests existing root only for manual checks and a short overlay trial. The regular Aster app and guest stay unprivileged.
+
 1. Open [Releases](https://github.com/deadgl/Aster/releases) and download `Aster-arm64.apk` and `SHA256SUMS` from the same pre-release. Prefer **Beta** for testing. **Alpha** indicates incomplete or unsuccessful automated validation. Read the status in the release notes. The separate diagnostic tool and full build manifest are in the **Aster-arm64** Actions artifact.
 2. Check the files with `sha256sum -c SHA256SUMS` or compare the output of `Get-FileHash .\Aster-arm64.apk` in PowerShell. The expected SHA-256 certificate fingerprint is in [scripts/aster-cert.sha256](scripts/aster-cert.sha256). Use Android SDK `apksigner verify --print-certs Aster-arm64.apk` to check the APK's signer.
 3. Install the APK on a compatible ARM64 phone. Open **Aster**, select iPhone and follow the device, storage and firmware checks. The target is iPhone 14, iOS 27.2.1 (24B156). Setup obtains the required files directly from Apple, subject to Apple's terms. Neither the APK nor the repository includes an IPSW. Budget about 50 GB free for setup and additional room for a second guest filesystem if you plan to create a rootful profile.

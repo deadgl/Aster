@@ -46,6 +46,7 @@ class TestIOSReuse(unittest.TestCase):
                               ("gpu/patches/reims-vgpu/series", False),
                               ("gpu/patches/metal2vulkan/series", True),
                               (".github/workflows/test.yml", True),
+                              (".github/workflows/kms-lab.yml", True),
                               ("app/AndroidManifest.xml", True), ("tools/fwprep/launchd.go", True),
                               ("kernel/proc.cpp", True), ("kernel/proc.h", True),
                               ("tests/guest/issetugid.c", True), ("gpu/host/gpu-host.cpp", True),

@@ -1,5 +1,7 @@
 # Aster hardware diagnostics
 
+[Aster KMS Lab](lab/README.md) is a separate, opt-in root application for a short atomic overlay trial. It leaves the Android compositor running. Its results do not unlock full iOS Direct KMS Mode. The inventory and standalone probe below remain independent of the lab.
+
 The target for the first validation is a Galaxy S24 Ultra SM-S928B, SM8650, Adreno 750, Android 16. Kernel permissions, vendor HALs, DRM object IDs and thermal zones can change with each firmware build. A device name does not grant a compatibility pass.
 
 ## Read-only inventory
