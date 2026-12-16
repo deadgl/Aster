@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+name: Aster checks
+on:
+  push:
+    branches: [main, aster-ci]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  firmware-tools:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: tools/fwprep/go.mod
+          cache-dependency-path: tools/fwprep/go.sum
+      - run: go mod verify && ./with-apfs.sh test ./...
+        working-directory: tools/fwprep
