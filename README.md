@@ -2,7 +2,7 @@
 
 # Aster for Android
 
-[Installation and recovery in Portuguese](docs/Instalacao-PT-BR.md) · [Validation report](docs/Aster-validation.md) · [ARM64 builds](https://github.com/deadgl/Aster/actions/workflows/apk.yml) · [Test runs](https://github.com/deadgl/Aster/actions/workflows/test.yml) · [Hardware probe](oneos/README.md) · [Credits](CREDITS-ASTER.md)
+[Installation and recovery in Portuguese](docs/Instalacao-PT-BR.md) · [Validation report](docs/Aster-validation.md) · [ARM64 builds](https://github.com/deadgl/Aster/actions/workflows/apk.yml) · [Test runs](https://github.com/deadgl/Aster/actions/workflows/test.yml) · [Hardware probe](oneos/README.md) · [Contributors](#contributors) · [Credits](CREDITS-ASTER.md)
 
 Aster runs iOS userspace in an ordinary ARM64 Android app. The source tracks [tiann/iDroid through c817136](https://github.com/tiann/iDroid/commit/c81713642c46ec04802ed4d4d92f29d700ec1a87). The released build already includes equivalent fixes for the two CI issues resolved by this last upstream commit. Aster has its own launcher and application ID, `io.github.deadgl.aster`. It installs alongside the upstream app and SukiDroid. Android does not share their data. The interface defaults to English.
 
@@ -58,5 +58,12 @@ Aster checks the suite's declared architecture. Procursus 1700 rootful uses `iph
 The release workflow reads the repository secret `ANDROID_KEYSTORE` only for signing on `main`. Keep an offline private backup. The stored value is a base64-encoded PKCS#12 file with alias `aster`. Treat the entire file as a private key. A fork needs its own certificate fingerprint and key. Local builds default to a development key in the ignored build directory. See [building Aster](docs/Aster-build.md).
 
 [Aster checks](.github/workflows/aster-checks.yml) exercises a real bootstrap in a synthetic root. [Test](.github/workflows/test.yml) runs the Java, Go, script, ARM64 host, guest and ABI suites. Its disposable iPhone test also checks the rootful profile, shell, dpkg and APT. No firmware is uploaded or cached.
+
+## Contributors
+
+- **[deadgl](https://github.com/deadgl)** maintains Aster and defined its features and device requirements.
+- **ChatGPT ([OpenAI Codex](https://github.com/codex))** helped implement the guest profiles, hardware diagnostics, automated tests and Android build workflows.
+
+See [project credits](CREDITS-ASTER.md) for the upstream developers and the code Aster builds on.
 
 [GPL-3.0-or-later](LICENSE) · [Third-party notices](CREDITS-ASTER.md) · [Trademarks](TRADEMARKS.md) · [Original upstream documentation](README-upstream.md)
