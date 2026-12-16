@@ -16,7 +16,40 @@ env:
   NDK_VERSION: 29.0.14206865
   XCODE_VERSION: "27.2"
 jobs:
+  ios_cache:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      reused: ${{ steps.restore.outputs.reused }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Test archive validation and the offline reader
+        run: |
+          python3 .github/scripts/test_reuse_ios.py
+          node site/diagnostics/test-inspect.mjs
+      - name: Check successful main builds for unchanged iOS inputs
+        id: restore
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/scripts/reuse_ios.py
+      - uses: actions/upload-artifact@v7
+        if: steps.restore.outputs.reused == 'true'
+        with:
+          name: ios
+          path: build/ios/ios.tar
+          retention-days: 5
+          if-no-files-found: error
+
   ios:
+    needs: ios_cache
+    if: needs.ios_cache.outputs.reused != 'true'
     runs-on: xcode-27
     timeout-minutes: 30
     steps:
@@ -158,8 +191,12 @@ jobs:
           if-no-files-found: error
 
   android:
-    needs: [ios, graphics, turnip]
-    if: github.ref == 'refs/heads/main'
+    needs: [ios_cache, ios, graphics, turnip]
+    if: >-
+      ${{ !cancelled() && !failure() && github.ref == 'refs/heads/main' &&
+      needs.ios_cache.result == 'success' &&
+      (needs.ios.result == 'success' || needs.ios_cache.outputs.reused == 'true') &&
+      needs.graphics.result == 'success' && needs.turnip.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 100
     steps:
