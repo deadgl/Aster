@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 
 	"github.com/blacktop/go-plist"
 )
@@ -620,6 +621,11 @@ func ensureOwnJobs(root string) error {
 	if isWatch(root) {
 		return nil // iDroid's daemons are built for the phone's system
 	}
+	if jailbroken(root) && !skipBootstrap {
+		if err := writeJbinit(root); err != nil {
+			return fmt.Errorf("idroid-jbinit: %w", err)
+		}
+	}
 	cachePath := filepath.Join(root, "System/Library/xpc/launchd.plist")
 	raw, err := os.ReadFile(cachePath)
 	if os.IsNotExist(err) {
@@ -692,12 +698,15 @@ func ownJobs(root string, lds map[string]any) bool {
 		delete(lds, locationJobKey)
 		changed = true
 	}
-	return changed
+	return jailbreakJobs(root, lds) || changed
 }
+
+var skipBootstrap bool
 
 func jobCmd(args []string) error {
 	fl := flag.NewFlagSet("job", flag.ExitOnError)
 	root := fl.String("root", "", "the root")
+	fl.BoolVar(&skipBootstrap, "safe", false, "omit jailbreak services for this boot")
 	fl.Parse(args)
 	if *root == "" || fl.NArg() != 0 {
 		usage()
@@ -766,4 +775,75 @@ func jobCmd(args []string) error {
 	// The app runs this before every boot.
 	clearSetAside(*root)
 	return nil
+}
+
+const jailbreakJobKey = "/System/Library/LaunchDaemons/dev.idroid.jailbreak.plist"
+
+// The jobs a jailbreak's packages install (Procursus's sshd among them): the directory
+// launchd reads on a jailbroken iPhone, and this firmware's does not (ownJobs).
+const libraryDaemons = "Library/LaunchDaemons"
+
+// How a job of libraryDaemons is keyed in the cache: iOS 26's launchd starts no job keyed by
+// a path outside /System/Library/LaunchDaemons (one keyed /Library/LaunchDaemons/X.plist,
+// sshd's, never ran), so each is put there under this prefix, which also tells the
+// jailbreak's jobs from the firmware's. legacyJailbreakJobPrefix is how an older fwprep
+// keyed them, taken out where found.
+const jailbreakJobPrefix = "/System/Library/LaunchDaemons/jailbreak."
+const legacyJailbreakJobPrefix = "/" + libraryDaemons + "/"
+
+// jailbreakJob runs idroid-jbinit (jailbreak.go) once at every boot, as root.
+func jailbreakJob() map[string]any {
+	return map[string]any{
+		"Label":            "dev.idroid.jailbreak",
+		"ProgramArguments": []any{"/bin/sh", "/" + jbinitPath},
+		"UserName":         "root",
+		"RunAtLoad":        true,
+		"ProcessType":      "Background",
+	}
+}
+
+// jailbreakJobs puts the jailbreak's jobs into a cache's LaunchDaemons on a jailbroken root,
+// and takes them out of another: idroid-jbinit's, and those of /Library/LaunchDaemons (each
+// by its file's name after jailbreakJobPrefix). A file there that is no job (no Label) is
+// left out. Says whether anything changed.
+func jailbreakJobs(root string, lds map[string]any) bool {
+	changed := false
+	want := map[string]any{}
+	// Inside the root: os.Stat would follow Procursus's /bin/sh, a link to /usr/bin/dash, to
+	// this machine's, and on an Android device, which has none, the job was never put in.
+	if !skipBootstrap && jailbroken(root) && guestExists(root, "bin/sh") && guestExists(root, jbinitPath) {
+		want[jailbreakJobKey] = jailbreakJob()
+		entries, _ := os.ReadDir(filepath.Join(root, libraryDaemons))
+		for _, e := range entries {
+			if !strings.HasSuffix(e.Name(), ".plist") {
+				continue
+			}
+			raw, err := os.ReadFile(filepath.Join(root, libraryDaemons, e.Name()))
+			if err != nil {
+				continue
+			}
+			var job map[string]any
+			if _, err := plist.Unmarshal(raw, &job); err != nil {
+				continue
+			}
+			if label, _ := job["Label"].(string); label == "" {
+				continue
+			}
+			want[jailbreakJobPrefix+e.Name()] = job
+		}
+	}
+	for key := range lds {
+		jailbreak := key == jailbreakJobKey || strings.HasPrefix(key, jailbreakJobPrefix) || strings.HasPrefix(key, legacyJailbreakJobPrefix)
+		if jailbreak && want[key] == nil {
+			delete(lds, key)
+			changed = true
+		}
+	}
+	for key, job := range want {
+		if !reflect.DeepEqual(lds[key], job) {
+			lds[key] = job
+			changed = true
+		}
+	}
+	return changed
 }

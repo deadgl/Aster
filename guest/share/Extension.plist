@@ -2,8 +2,8 @@
 <plist version="1.0"><dict>
   <key>CFBundleIdentifier</key><string>dev.idroid.install.share</string>
   <key>CFBundleExecutable</key><string>Share</string>
-  <key>CFBundleName</key><string>iDroid</string>
-  <key>CFBundleDisplayName</key><string>iDroid</string>
+  <key>CFBundleName</key><string>Aster</string>
+  <key>CFBundleDisplayName</key><string>Aster</string>
   <key>CFBundlePackageType</key><string>XPC!</string>
   <key>CFBundleVersion</key><string>15</string>
   <key>CFBundleShortVersionString</key><string>1.0</string>

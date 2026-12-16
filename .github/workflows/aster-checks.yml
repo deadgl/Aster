@@ -6,6 +6,9 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+env:
+  XCODE_VERSION: "27.2"
+  RVG_COMMITTED_METALLIBS: 1
 jobs:
   firmware-tools:
     runs-on: ubuntu-24.04
@@ -18,3 +21,54 @@ jobs:
           cache-dependency-path: tools/fwprep/go.sum
       - run: go mod verify && ./with-apfs.sh test ./...
         working-directory: tools/fwprep
+  guest-sdk:
+    if: github.ref == 'refs/heads/aster-ci'
+    runs-on: xcode-27
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - name: Xcode
+        run: |
+          DEVELOPER_DIR="/Applications/Xcode_${XCODE_VERSION}.app/Contents/Developer"
+          echo "DEVELOPER_DIR=$DEVELOPER_DIR" >> "$GITHUB_ENV"
+          DEVELOPER_DIR="$DEVELOPER_DIR" xcrun --sdk iphoneos --show-sdk-version
+
+      # The Metal bundles are built from reims-vgpu's guest sources and gpu/bundle alone: kept by
+      # themselves as well, so that a change to guest/ does not build them again.
+      - uses: actions/cache@v6
+        id: bundle
+        with:
+          path: |
+            build/gpu/bundle/reims-graphics.bundle
+            build/gpu/bundle-watch/reims-graphics.bundle
+            build/gpu/bundle-mac/reims-graphics.bundle
+          key: bundle-xcode-${{ env.XCODE_VERSION }}-${{ hashFiles('gpu/sources.lock', 'gpu/patches/reims-vgpu/**', 'gpu/bundle/**', 'gpu/env.sh', 'scripts/build-gpu.sh') }}
+
+      - name: Camera provider, speaker driver, IPA installer, DNS bridge and location daemon
+        run: |
+          scripts/build-camera.sh
+          scripts/build-audio.sh
+          scripts/build-installer.sh
+          scripts/build-dns.sh
+          scripts/build-location.sh
+      - name: Metal bundles
+        if: steps.bundle.outputs.cache-hit != 'true'
+        run: |
+          scripts/gpu-sources.sh reims-vgpu
+          JOBS=$(sysctl -n hw.ncpu) scripts/build-gpu.sh bundle
+
+      # One archive, which keeps the files' modes as they are: an artifact's files lose them.
+      - name: Pack
+        run: |
+          mkdir -p build/ios
+          tar -cf build/ios/ios.tar -C build camera guest-audio guest-audio-mac guest-installer guest-dns \
+            guest-location \
+            gpu/bundle/reims-graphics.bundle gpu/bundle-watch/reims-graphics.bundle \
+            gpu/bundle-mac/reims-graphics.bundle
+          ls -l build/ios
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ios
+          path: build/ios/
+          retention-days: 3
+          if-no-files-found: error

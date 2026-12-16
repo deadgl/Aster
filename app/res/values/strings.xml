@@ -177,6 +177,9 @@
 
     <string name="pad_zoom_guest">Use two fingers in iPadOS</string>
     <string name="pad_zoom_panel">Use two fingers to zoom the iPad screen</string>
+    <string name="settings_pad_zoom">Panel zoom</string>
+    <string name="settings_pad_zoom_on">Two fingers zoom and pan the iPad screen. Turn off to give pinches to iPadOS instead</string>
+    <string name="settings_pad_zoom_off">Two fingers go to iPadOS as a pinch. Turn on to zoom and pan the iPad screen</string>
 
     <string name="local_open">Open local IPSW</string>
     <string name="local_install">Preparing from local IPSW</string>
@@ -191,7 +194,18 @@
     <string name="settings_beta">Beta builds</string>
     <string name="settings_beta_detail">Also offer builds of the latest code, made at every change</string>
     <string name="settings_beta_note">Beta builds are published without being tested. Turned off, the one installed stays until the next release: Android does not install an older version over a newer one.</string>
+    <string name="settings_language">Language</string>
+    <string name="settings_language_app">App language</string>
+    <string name="settings_language_system">System default</string>
+    <string name="settings_language_note">The iDroid interface uses this language.</string>
+    <string name="settings_language_guest">Guest system language</string>
+    <string name="settings_language_guest_system">Follow Android</string>
+    <string name="settings_language_guest_note">The guest system uses this language at the next boot.</string>
     <string name="settings_device">Device</string>
+    <string name="settings_download_connections">Firmware download connections</string>
+    <string name="settings_download_connections_help">Apple\'s servers give each connection only so much speed, so the firmware is fetched over several ranges at once. Use one connection if the network blocks or slows parallel downloads. Fewer connections use less CPU, memory and battery but may download more slowly. A change applies the next time a download starts; if one is running, pause and continue.</string>
+    <string name="settings_download_connections_one">1 connection</string>
+    <string name="settings_download_connections_many">%1$d connections</string>
     <string name="settings_device_current">running now</string>
     <string name="settings_device_switch">Switch to %1$s?</string>
     <string name="settings_device_switch_detail">%1$s is powered off; what is on it stays. A device without firmware yet downloads its own first.</string>
@@ -245,7 +259,9 @@
     <string name="settings_mac_trackpad">Trackpad</string>
     <string name="settings_mac_touch_external">When macOS is shown on an external screen, this device acts as a trackpad.</string>
     <string name="settings_mac_keyboard_button">Floating keyboard button</string>
-    <string name="settings_mac_keyboard_button_detail">Show the ⌨ button in the bottom-right corner. You can still open the keyboard from the top bar.</string>
+    <string name="settings_mac_keyboard_button_detail">Show the ⌨ button in the bottom-right corner. You can still open the keyboard from the top bar when its handle is enabled; hiding both requires re-enabling one in Settings.</string>
+    <string name="settings_mac_top_handle">Top shortcut pull-down handle</string>
+    <string name="settings_mac_top_handle_detail">Show the pull-down shortcut bar handle at the top center of the menu bar. Hiding both this handle and the floating keyboard button requires re-enabling one in Settings to open the on-screen keyboard.</string>
     <string name="mac_bar_handle_desc">Open Mac controls bar</string>
     <string name="settings_refresh">Refresh rate</string>
     <string name="settings_refresh_auto">Auto</string>

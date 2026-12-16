@@ -164,7 +164,7 @@ static NSString *text(NSString *zh, NSString *en) {
   icon.superview.hidden = YES;
   icon.image = nil;
   connectFolder.hidden = NO;
-  title.text = @"iDroid";
+  title.text = @"Aster";
   detail.text = @"IPA / TIPA";
   closeButton.hidden = YES;
   [self action:text(@"选择安装包", @"Choose a file") selector:@selector(pick)];
@@ -208,7 +208,7 @@ static NSString *text(NSString *zh, NSString *en) {
       if (error) {
         NSString *reason = error.localizedFailureReason ?: error.userInfo[NSDebugDescriptionErrorKey] ?: error.localizedDescription;
         self->detail.text = [NSString stringWithFormat:@"%@ · %@ %ld\n%@", step, error.domain, (long)error.code, reason];
-      } else self->detail.text = text(@"在安卓端选择目录后，请在“文件” → “浏览” → “编辑”中启用 iDroid。", @"Choose a folder on Android, then enable iDroid in Files → Browse → Edit.");
+      } else self->detail.text = text(@"在安卓端选择目录后，请在“文件” → “浏览” → “编辑”中启用 Aster。", @"Choose a folder on Android, then enable Aster in Files → Browse → Edit.");
     });
   };
   dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
@@ -380,7 +380,7 @@ static NSString *text(NSString *zh, NSString *en) {
   if (NSProcessInfo.processInfo.systemUptime - started > 300) {
     [timer invalidate];
     title.text = text(@"仍在等待安装结果", @"Still waiting for installation");
-    detail.text = text(@"请在 iDroid 安装记录中查看进度", @"Check installation history in iDroid.");
+    detail.text = text(@"请在 Aster 安装记录中查看进度", @"Check installation history in Aster.");
     return;
   }
   if (!job) {
@@ -415,7 +415,7 @@ static NSString *text(NSString *zh, NSString *en) {
   } else if ([@[@"queued", @"checking", @"moving", @"waiting", @"restoring"] containsObject:state]) {
     title.text = text(@"正在安装", @"Installing");
   } else {
-    [self failed:message.length ? message : text(@"请查看 iDroid 安装记录", @"Check iDroid installation history.")];
+    [self failed:message.length ? message : text(@"请查看 Aster 安装记录", @"Check Aster installation history.")];
   }
 }
 
