@@ -4,7 +4,7 @@
 
 [Installation and recovery in Portuguese](docs/Instalacao-PT-BR.md) · [Validation report](docs/Aster-validation.md) · [ARM64 builds](https://github.com/deadgl/Aster/actions/workflows/apk.yml) · [Test runs](https://github.com/deadgl/Aster/actions/workflows/test.yml) · [Hardware probe](oneos/README.md) · [Credits](CREDITS-ASTER.md)
 
-Aster runs iOS userspace in an ordinary ARM64 Android app. It builds on [tiann/iDroid at a43e7b6](https://github.com/tiann/iDroid/commit/a43e7b61d5d9887d4adc6b1aa4fcf0483c2f82da). Aster has its own launcher and application ID, `io.github.deadgl.aster`. It installs alongside the upstream app and SukiDroid. Android does not share their data. The interface defaults to English.
+Aster runs iOS userspace in an ordinary ARM64 Android app. The source tracks [tiann/iDroid through c817136](https://github.com/tiann/iDroid/commit/c81713642c46ec04802ed4d4d92f29d700ec1a87). The released build already includes equivalent fixes for the two CI issues resolved by this last upstream commit. Aster has its own launcher and application ID, `io.github.deadgl.aster`. It installs alongside the upstream app and SukiDroid. Android does not share their data. The interface defaults to English.
 
 **Use App Mode.** The Android app never requests root. Aster has no service at boot that takes over the display. The experimental Direct KMS entry opens a read-only report. No live handoff to or from One UI is available in this build.
 

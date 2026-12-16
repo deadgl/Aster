@@ -15,6 +15,8 @@ A instalação e os testes no SM-S928B ainda estão pendentes. Todos os resultad
 
 A assinatura v2 e v3 foi conferida novamente depois de baixar o arquivo do Actions. O certificado corresponde ao da compilação local. Cada compilação pode produzir bytes diferentes. Para atualizar o aplicativo, mantenha a mesma chave privada e use um código de versão maior.
 
+O último commit do upstream incorporado ao histórico da main foi [c817136](https://github.com/tiann/iDroid/commit/c81713642c46ec04802ed4d4d92f29d700ec1a87). Ele corrige apenas sete textos obsoletos em turco e a ligação do teste isolado de kevent. As duas correções já estavam presentes no Aster compilado. A integração preservou a variante mais estrita do teste do Aster. Os arquivos de execução permanecem idênticos aos de 1e63076.
+
 ## O que passou
 
 | Verificação | Resultado e alcance |
