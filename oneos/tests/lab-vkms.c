@@ -44,6 +44,77 @@ static int stop_after_add(void *ctx) {
     return ioctl(s->fd,DRM_IOCTL_MODE_GETPLANE,&p)?-1:p.fb_id==s->fb;
 }
 
+// Only the VM creates a lease. Its original controller stays alive and holds
+// the pre-grant snapshot independently of the worker under test.
+typedef struct {
+    lab *owner, guest;
+    uint32_t lessee;
+    int64_t observed;
+    bool revoked, recovered;
+} grant_trial;
+
+static int granted_worker(int pulse,void *ctx) {
+    grant_trial *t=ctx;
+    if (close(t->owner->fd)) return 1;
+    return show_worker(pulse,&t->guest);
+}
+
+static int watch_grant(void *ctx) {
+    grant_trial *t=ctx;
+    if (t->revoked || !bars_attached(&t->guest)) return 0;
+    if (!t->lessee) return 1; // Early stop with an intact grant.
+    if (!t->observed) t->observed=millis();
+    if (millis()-t->observed<250) return 0;
+    struct drm_mode_revoke_lease revoke={.lessee_id=t->lessee};
+    assert(!ioctl(t->owner->fd,DRM_IOCTL_MODE_REVOKE_LEASE,&revoke));
+    t->revoked=true;
+    return 0; // The worker must notice the loss without a cancellation signal.
+}
+
+static int recover_grant(void *ctx) {
+    grant_trial *t=ctx;
+    if (!t->revoked) return restore_plane(&t->guest);
+    assert(inspect_scope(t->guest.fd,t->guest.path.connector,t->guest.path.crtc,
+                         t->guest.idle.id)!=SCOPE_ROUTE);
+    assert(!submit(&t->guest,CHECK_ADD));
+    assert(restore_plane(&t->guest)!=0);
+    // Revocation did not remove the overlay. Only restore our own pattern
+    // from the VM owner's original snapshot, before closing the guest fd.
+    lab backup=*t->owner;
+    backup.fb=t->guest.fb;
+    backup.pattern[FB]=backup.fb;
+    assert(unchanged(&backup) && bars_attached(&backup));
+    assert(restore_plane(&backup)==0 && backup.removed);
+    t->recovered=true;
+    return 0;
+}
+
+static void exercise_lease(lab *owner) {
+    uint32_t objects[]={owner->idle.id,owner->path.connector,owner->path.crtc,owner->background};
+    struct drm_mode_create_lease req={.object_ids=(uintptr_t)objects,.object_count=1,
+                                      .flags=O_CLOEXEC|O_NONBLOCK};
+    assert(ioctl(owner->fd,DRM_IOCTL_MODE_CREATE_LEASE,&req)==-1 && errno==EINVAL);
+    puts("VKMS overlay-only lease refused");
+    req.object_count=4;
+    assert(!ioctl(owner->fd,DRM_IOCTL_MODE_CREATE_LEASE,&req) && req.lessee_id);
+    grant_trial t={.owner=owner,.guest={.fd=(int)req.fd,.route=virtual_path}};
+    lab *g=&t.guest;
+    assert(prepare(g) && same_dsi(&g->path,&owner->path));
+    assert(g->background==owner->background && g->original_fb==owner->original_fb &&
+           g->idle.id==owner->idle.id && g->fb!=owner->fb);
+    assert(inspect_scope(g->fd,g->path.connector,g->path.crtc,g->idle.id)==SCOPE_ROUTE);
+    g->validated=true;
+    session_t trial={&t,granted_worker,watch_grant,recover_grant,2500,1350};
+    assert(supervise(&trial)==RETURN_KEYS && g->removed && idle_now(owner) && unchanged(owner));
+    puts("VKMS granted overlay added and removed");
+    g->removed=false;
+    t.lessee=req.lessee_id;
+    assert(supervise(&trial)==CHILD_FAILED && t.revoked && !g->removed && t.recovered);
+    assert(idle_now(owner) && unchanged(owner));
+    assert(drop_pattern(g) && !close(g->fd));
+    puts("VKMS live revocation detected and original owner restored the display");
+}
+
 int main(void) {
     setbuf(stdout,NULL);
     int fd=open("/dev/dri/card0",O_RDWR|O_CLOEXEC|O_NONBLOCK);
@@ -78,6 +149,7 @@ int main(void) {
     assert(inspect_scope(test.fd,connector,crtc,test.idle.id)==SCOPE_ROUTE);
     assert(!submit(&test,ADD_BARS));
     test.validated=true;
+    exercise_lease(&test);
     session_t t={&test,show_worker,NULL,restore_plane,5500,1600};
     assert(supervise(&t)==NORMAL_EXIT && test.removed && idle_now(&test) && unchanged(&test));
     test.removed=false;

@@ -13,7 +13,16 @@
 static unsigned writes,checks;
 static int deny;
 static int lease_error;
+static uint32_t live_plane=160,live_fb=30,live_crtc=201;
 static int fake(int fd,unsigned long op,void *arg) {
+    if (op==DRM_IOCTL_MODE_GETPLANE) {
+        struct drm_mode_get_plane *p=arg;
+        assert(fd==21 && p->plane_id==160);
+        p->plane_id=live_plane;
+        p->crtc_id=live_crtc;
+        p->fb_id=live_fb;
+        return 0;
+    }
     if (op==DRM_IOCTL_MODE_GET_LEASE) {
         assert(fd==21);
         if (lease_error) {errno=lease_error;return -1;}
@@ -51,6 +60,26 @@ int main(void) {
     assert(inspect_scope(21,68,201,160)==SCOPE_DENIED);
     lease_error=ENOTTY;
     assert(inspect_scope(21,68,201,160)==SCOPE_UNKNOWN);
+    lab watch={.fd=21,.path={.connector=68,.crtc=201},.idle={.id=160},.fb=30};
+    bool known=false;
+    assert(access_retained(&watch,&known) && !known);
+    lease_error=EPERM;
+    assert(!access_retained(&watch,&known));
+    lease_error=0;
+    watch.idle.id=144;
+    assert(!access_retained(&watch,&known));
+    watch.idle.id=160;
+    assert(access_retained(&watch,&known) && known && bars_attached(&watch));
+    lease_error=EACCES;
+    assert(!access_retained(&watch,&known) && bars_attached(&watch));
+    lease_error=EIO;
+    assert(!access_retained(&watch,&known));
+    live_fb=31;
+    assert(!bars_attached(&watch));
+    live_fb=30; live_crtc=202;
+    assert(!bars_attached(&watch));
+    live_crtc=201; live_plane=144;
+    assert(!bars_attached(&watch));
     char table[]="             command   pid dev master a   uid      magic\n"
                  "         test client  1234   3   y    y  1000          0\n";
     FILE *stream=fmemopen(table,sizeof table-1,"r");

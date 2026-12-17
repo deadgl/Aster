@@ -239,21 +239,47 @@ static bool prepare(lab *s) {
     return false;
 }
 
+// A revoked lease can still be open and a readable plane can belong to another
+// client. Check both while the child is alive. Keep driver probes off the
+// supervisor's heartbeat and volume-key path.
+static bool access_retained(lab *s,bool *known) {
+    enum kms_scope scope=query_scope(s->fd,s->path.connector,s->path.crtc,s->idle.id,false);
+    if (scope==SCOPE_ROUTE) *known=true;
+    // Some drivers do not expose GET_LEASE. Never downgrade a known grant
+    // to an unobservable one, or accept a denied or incomplete grant.
+    return scope==SCOPE_ROUTE || (scope==SCOPE_UNKNOWN && !*known);
+}
+
+static bool bars_attached(lab *s) {
+    struct drm_mode_get_plane p={.plane_id=s->idle.id};
+    return s->idle.id && s->fb && s->path.crtc &&
+        !ioctl(s->fd,DRM_IOCTL_MODE_GETPLANE,&p) && p.plane_id==s->idle.id &&
+        p.fb_id==s->fb && p.crtc_id==s->path.crtc;
+}
+
 // The child performs the sole display operation. Only the supervisor rolls back.
 static int show_worker(int pulse,void *ctx) {
     lab *s=ctx;
-    if (!s->validated || !unchanged(s) || !idle_now(s) || !submit(s,CHECK_ADD) ||
-        (s->cancelled && s->cancelled(s)) ||
-        !submit(s,ADD_BARS)) return 1;
-    plane_snapshot p;
-    if (!snapshot(s,s->idle.id,&p) || p.state[FB]!=s->fb || p.state[CRTC]!=s->path.crtc) return 1;
+    bool known=false;
+    if (!s->validated || !access_retained(s,&known) || !unchanged(s) || !idle_now(s) ||
+        !submit(s,CHECK_ADD) || (s->cancelled && s->cancelled(s)) ||
+        !idle_now(s) || !submit(s,ADD_BARS) || !bars_attached(s)) return 1;
     puts("ADD flip complete. Look for six bars at screen center.");
     int64_t start=millis();
-    while (millis()-start<3000) {
+    if (start<0) return 1;
+    for (unsigned tick=0;;tick++) {
+        int64_t now=millis();
+        if (now<start) return 1;
+        if (tick%4==0 || now-start>=3000) {
+            if (!access_retained(s,&known) || !bars_attached(s)) {
+                puts("DRM access or overlay changed. Stopping for recovery.");
+                return 1;
+            }
+        }
+        if (now-start>=3000) return 0;
         if (write(pulse,".",1)!=1) return 1;
         usleep(30000);
     }
-    return 0;
 }
 
 static int restore_plane(void *ctx) {
@@ -261,7 +287,7 @@ static int restore_plane(void *ctx) {
     plane_snapshot p;
     if (!snapshot(s,s->idle.id,&p)) return 1;
     if (p.state[FB]==s->fb && p.state[CRTC]==s->path.crtc) {
-        if (!submit(s,CHECK_REMOVE) || !submit(s,REMOVE_BARS)) {
+        if (!submit(s,CHECK_REMOVE) || !bars_attached(s) || !submit(s,REMOVE_BARS)) {
             puts("Removal not confirmed"); return 1;
         }
         s->removed=true;

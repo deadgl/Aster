@@ -16,15 +16,15 @@
 #include <sys/sysmacros.h>
 #include <unistd.h>
 
-// Observations after a refused TEST_ONLY. Neither probe authorizes a commit.
+// Never authorize a commit from these observations. Only the driver can do that.
 // GET_LEASE is read-only and goes through DRM_MASTER on Linux's primary node.
 enum kms_scope { SCOPE_UNKNOWN, SCOPE_DENIED, SCOPE_PARTIAL, SCOPE_ROUTE };
-static enum kms_scope inspect_scope(int fd,uint32_t connector,uint32_t crtc,uint32_t plane) {
+static enum kms_scope query_scope(int fd,uint32_t connector,uint32_t crtc,uint32_t plane,bool report) {
     uint32_t ids[1024]={0};
     struct drm_mode_get_lease q={.count_objects=1024,.objects_ptr=(uintptr_t)ids};
     if (ioctl(fd,DRM_IOCTL_MODE_GET_LEASE,&q)) {
         int e=errno;
-        printf("DRM GET_LEASE errno=%d (%s)\n",e,strerror(e));
+        if (report) printf("DRM GET_LEASE errno=%d (%s)\n",e,strerror(e));
         return e==EACCES || e==EPERM ? SCOPE_DENIED : SCOPE_UNKNOWN;
     }
     if (q.count_objects>1024) return SCOPE_UNKNOWN;
@@ -34,9 +34,13 @@ static enum kms_scope inspect_scope(int fd,uint32_t connector,uint32_t crtc,uint
         controller |= ids[i]==crtc;
         overlay |= ids[i]==plane;
     }
-    printf("DRM GET_LEASE objects=%u connector=%d crtc=%d plane=%d\n",
-            q.count_objects,output,controller,overlay);
+    if (report) printf("DRM GET_LEASE objects=%u connector=%d crtc=%d plane=%d\n",
+                       q.count_objects,output,controller,overlay);
     return output && controller && overlay ? SCOPE_ROUTE : SCOPE_PARTIAL;
+}
+
+static enum kms_scope inspect_scope(int fd,uint32_t connector,uint32_t crtc,uint32_t plane) {
+    return query_scope(fd,connector,crtc,plane,true);
 }
 
 // Linux 6.1 clients table. Do not log task names, process IDs or authentication values.
