@@ -52,7 +52,11 @@ class Notes(unittest.TestCase):
         record = next(r for r in self.items if path == f"releases/{r['id']}")
         if method == "PATCH":
             self.assertEqual(set(data), {"body"})
-            self.assertTrue(data["body"].endswith(record["body"]))
+            original = record["body"]
+            if original.startswith("## Changelog"):
+                self.assertTrue(data["body"].endswith(original[len("## Changelog"):]))
+            else:
+                self.assertTrue(data["body"].endswith(original))
             self.writes.append(record["id"])
             record.update(data)
         else:
@@ -92,6 +96,17 @@ class Notes(unittest.TestCase):
         self.assertNotIn("Main app", body)
         self.assertIn(f"/compare/{self.lab}...{next_lab}", body)
         self.assertEqual(cl.prepend(body, "lab", next_lab, history), body)
+
+    def test_advisory_preserves_notes_and_is_limited_to_one_product_and_revision(self):
+        self.items[0]["body"] = "## Changelog\r\n\r\n- User edit\r\n\r\n## Build details\r\n\r\nOriginal"
+        with patch.dict(cl.ADVISORIES, {("aster", self.first): "Use Install"}):
+            cl.backfill(self.api, 1)
+            cl.backfill(self.api, 1)
+            self.assertEqual(self.writes, [1])
+            self.assertEqual(self.items[0]["body"].count("Use Install"), 1)
+            self.assertIn("- User edit\r\n\r\n## Build details\r\n\r\nOriginal", self.items[0]["body"])
+            for kind, sha in (("lab", self.first), ("aster", self.next)):
+                self.assertEqual(cl.advisory("## Changelog\n", kind, sha), "## Changelog\n")
 
     def test_rebuild_uses_nearest_distinct_ancestor(self):
         history, _ = cl.catalog(self.api)

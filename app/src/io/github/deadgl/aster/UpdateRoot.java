@@ -15,8 +15,9 @@ final class UpdateRoot {
 
     static String command(UpdatePackage apk) {
         // Only a bounded decimal length varies. No URL, tag, version or file path enters the shell.
+        // With -S and no path, pm reads stdin. Android 16 parses a trailing "-" as an unknown option.
         return "exec /system/bin/pm install -r --user current --pkg " + UpdatePackage.PACKAGE
-                + " -S " + apk.size + " -";
+                + " -S " + apk.size;
     }
 
     static void install(UpdatePackage apk, File file) throws Exception {

@@ -14,6 +14,8 @@
 
 Se o seu botão **Download** ainda abre o navegador, instale uma vez o APK da nova pré-release por cima da versão atual. Ative **Settings → Beta builds** para receber Betas. As Alphas e o KMS Lab continuam disponíveis separadamente no GitHub.
 
+**Se a versão instalada for 10814 (0.1-e5cec40), use Install para atualizar.** O Android 16 rejeita um argumento extra do instalador com root dessa versão. O download verificado continua disponível para o instalador normal.
+
 1. No aviso inicial ou em **Settings → Check for updates**, toque em **Download**. Acompanhe o progresso no Aster. Você pode cancelar ou tentar de novo. **Release page** continua abrindo a página da versão.
 2. Aguarde **Ready to install**. O Aster confere tamanho, SHA-256, nome do pacote, versão mais nova e certificado de assinatura. Salve o trabalho no sistema convidado. Aguarde o fim de instalações, da preparação do firmware e de operações nos perfis.
 3. **Install** abre o instalador do Android. Se o Android pedir, autorize o Aster como fonte de instalação e volte ao app. Confirme a atualização no sistema. Você pode revogar essa autorização depois.

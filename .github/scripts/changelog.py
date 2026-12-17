@@ -13,6 +13,13 @@ URL = f"https://github.com/{REPO}"
 CURATED = json.loads((ROOT / "docs/release-notes.json").read_text(encoding="utf-8"))
 HEADING = re.compile(r"^#{1,6}\s+(?:changelog|change log|what['’]s new)\b", re.I | re.M)
 DETAILS = "\n\n## Build details\n\n"
+# Scoped corrections to published builds. The same source revision can produce two APKs.
+ADVISORIES = {
+    ("aster", "e5cec406ecf6115c10697074790e4f8cad7f5cd2"):
+        "**Known issue on Android 16** — When updating from build 10814, choose **Install**. "
+        "Its root installer passes an extra argument that Android 16 rejects. "
+        "The standard Android installer works with the same verified download."
+}
 LAB_PATHS = ("oneos/lab", "oneos/tests/lab*.c", "oneos/tests/TrialPolicyTest.java",
              "oneos/src/device_route.h", "oneos/src/recovery.h", "oneos/src/supervisor.h",
              ".github/workflows/kms-lab.yml")
@@ -88,9 +95,18 @@ def changes(kind, base, sha):
     return bullets or ["This build contains no changes to the app’s tracked files."]
 
 
+def advisory(body, kind, sha):
+    message = ADVISORIES.get((kind, sha))
+    heading = "## Changelog"
+    if not message or message in body or not body.startswith(heading):
+        return body
+    newline = "\r\n" if body.startswith(heading + "\r\n") else "\n"
+    return heading + newline * 2 + "- " + message + body[len(heading):]
+
+
 def prepend(body, kind, sha, history):
     if HEADING.search(body):
-        return body
+        return advisory(body, kind, sha)
     if not re.fullmatch(r"[a-f0-9]{40}", sha):
         raise ValueError("Expected a full source SHA")
     # Publication order is unreliable when a historical build is uploaded later.
@@ -104,7 +120,7 @@ def prepend(body, kind, sha, history):
     else:
         link = f"[{label} source · {sha[:7]}]({URL}/tree/{sha})"
     section = "## Changelog\n\n" + "\n".join("- " + e for e in entries) + "\n\n" + link
-    return section + (DETAILS + body if body else "")
+    return advisory(section + (DETAILS + body if body else ""), kind, sha)
 
 
 def backfill(api, only_id=None):
@@ -112,7 +128,10 @@ def backfill(api, only_id=None):
     if only_id and not any(r["id"] == only_id for r, _, _ in records):
         raise RuntimeError("Published release or its source tag is unavailable")
     for release, kind, sha in records:
-        if (only_id and release["id"] != only_id) or HEADING.search(release["body"] or ""):
+        if only_id and release["id"] != only_id:
+            continue
+        body = release["body"] or ""
+        if HEADING.search(body) and advisory(body, kind, sha) == body:
             continue
         path = f"releases/{release['id']}"
         current = api(path)

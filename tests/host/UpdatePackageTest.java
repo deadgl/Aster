@@ -96,7 +96,9 @@ public final class UpdatePackageTest {
         check(result.size() == 65536);
 
         check(UpdateRoot.command(apk).equals("exec /system/bin/pm install -r --user current --pkg " +
-                "io.github.deadgl.aster -S " + data.length + " -"));
+                "io.github.deadgl.aster -S " + data.length));
+        // Android 16's option parser rejects a lone '-' before the pm session even starts.
+        check(!Arrays.asList(UpdateRoot.command(apk).split(" ")).contains("-"));
         UpdateRoot.stream(apk, input(data), mock("Success", 0), 5000);
         rejects(() -> UpdateRoot.stream(apk, input(data), mock("Failure", 0), 5000));
         rejects(() -> UpdateRoot.stream(apk, input(data), mock("Success", 1), 5000));
