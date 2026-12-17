@@ -6,11 +6,11 @@
 
 Aster runs iOS userspace in an ordinary ARM64 Android app. The source tracks [tiann/iDroid through b8ea481](https://github.com/tiann/iDroid/commit/b8ea48182cfe902732d334400d9440bcad430fc5). Aster has its own launcher and application ID, `io.github.deadgl.aster`. It installs alongside the upstream app and SukiDroid. Android does not share their data. The interface defaults to English.
 
-**Use App Mode.** The Android app never requests root. Aster has no service at boot that takes over the display. The experimental Direct KMS entry opens a read-only report. No live handoff to or from One UI is available in this build.
+**Use App Mode.** Running guests, checking hardware and using the Android installer require no root. The separate **Install with root** update action is optional and requires confirmation. Aster has no service at boot that takes over the display. The experimental Direct KMS entry opens a read-only report. No live handoff to or from One UI is available in this build.
 
 ## Install and check the baseline
 
-For a physical DRM test, see [Aster KMS Lab Alpha](oneos/lab/README.md). This separately installed APK requests existing root only for manual checks and a short overlay trial. The regular Aster app and guest stay unprivileged.
+For a physical DRM test, see [Aster KMS Lab Alpha](oneos/lab/README.md). This separately installed APK requests existing root only for manual checks and a short overlay trial. Only grant root to the lab for these tests.
 
 1. Open [Releases](https://github.com/deadgl/Aster/releases) and download `Aster-arm64.apk` and `SHA256SUMS` from the same pre-release. Prefer **Beta** for testing. **Alpha** indicates incomplete or unsuccessful automated validation. Read the status in the release notes. The separate diagnostic tool and full build manifest are in the **Aster-arm64** Actions artifact.
 2. Check the files with `sha256sum -c SHA256SUMS` or compare the output of `Get-FileHash .\Aster-arm64.apk` in PowerShell. The expected SHA-256 certificate fingerprint is in [scripts/aster-cert.sha256](scripts/aster-cert.sha256). Use Android SDK `apksigner verify --print-certs Aster-arm64.apk` to check the APK's signer.
@@ -52,6 +52,13 @@ Aster checks the suite's declared architecture. Procursus 1700 rootful uses `iph
 - Flex 3, FLEXing, PrisonFLEX and Filza have no compatibility guarantee with this iOS version. APT dependency resolution alone cannot establish runtime support. No Apple-protected application or third-party tweak is supplied.
 - The GPU driver, folder provider, package UIs, tweak recovery and the S24 Ultra panel/input stack still need physical validation. See [hardware limitations](oneos/README.md) and [inherited limitations](KNOWN-ISSUES.md). A successful build only validates the checks shown in its jobs.
 - Every distinct, verified APK built on main gets a [pre-release](https://github.com/deadgl/Aster/releases). With **Beta builds** enabled, the app offers newer Betas. Alphas require a manual download. Install updates over the existing app using the same certificate. Uninstalling can erase your profiles.
+
+### In-app updates
+
+Use **Settings → Check for updates → Download** or the startup offer. Aster checks the asset size and SHA-256, package name, newer version and pinned signing certificate before showing installation controls. Save guest work first. The download alone never requests root or installs the update.
+
+- **Install** opens Android’s installer. If prompted, allow installs from Aster and return to the app. You can revoke that permission after updating.
+- **Install with root** stops guests after confirmation and uses an existing Android root manager to update only Aster. Use a one-time grant. Aster and its guests share an Android UID, so revoke any stored grant before running a guest. If root is unavailable, use **Install**. After a timeout, check the installed version before retrying.
 
 ## Build and test
 

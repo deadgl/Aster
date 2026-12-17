@@ -21,20 +21,18 @@ import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
-import java.util.Locale;
 
 /**
  * New versions of the app: the project's latest release on GitHub (drafts and pre-releases
  * are not "latest"), compared with this one's version name. At a start (onLaunch) a newer one
  * is offered in a dialog, unless the user put it off (a day) or skipped it; the settings'
- * check (SettingsActivity) offers it always. The download is the release's APK, in the
- * browser: Android installs it over this one (same signing key).
+ * check (SettingsActivity) offers it always. Both open the same in-app download screen.
  *
  * With beta builds enabled, also consider signed Beta packages published in Releases.
  * Alpha builds stay opt-in through GitHub. The legacy rolling tag is left untouched.
  */
 final class UpdateCheck {
-    static final String REPO = "deadgl/Aster";
+    static final String REPO = UpdatePackage.REPO;
     private static final String API = "https://api.github.com/repos/" + REPO + "/releases";
     private static final String PREFS = "update", SKIPPED = "skipped", LATER = "later-version", LATER_UNTIL = "later-until",
             BETA = "beta";
@@ -50,16 +48,16 @@ final class UpdateCheck {
      * "0.3-2-gabc1234"), notes for this language, and where to get it.
      */
     static final class Release {
-        final String version, name, notes, download, page;
+        final String version, notes, page;
+        final UpdatePackage apk;
         final boolean beta;
 
-        Release(String version, String name, String notes, String download, String page, boolean beta) {
-            this.version = version;
-            this.name = name;
+        Release(UpdatePackage apk, String notes) {
+            this.apk = apk;
+            this.version = apk.version;
             this.notes = notes;
-            this.download = download;
-            this.page = page;
-            this.beta = beta;
+            this.page = "https://github.com/" + REPO + "/releases/tag/" + apk.tag;
+            this.beta = apk.code > 0;
         }
     }
 
@@ -115,14 +113,12 @@ final class UpdateCheck {
         new Thread(() -> {
             Release newer = null;
             String error = null;
-            boolean answered = false;
             try {
                 String body = request("/latest", current);
                 if (body != null) {
-                    Release latest = parse(new JSONObject(body), false, chinese);
+                    Release latest = parse(new JSONObject(body), 0, chinese);
                     if (compare(latest.version, current) > 0) newer = latest;
                 }
-                answered = true;
             } catch (Exception e) {
                 error = reason(e);
             }
@@ -131,12 +127,11 @@ final class UpdateCheck {
                     Release candidate = newestBeta(c, current, chinese);
                     if (candidate != null && (newer == null || compareBuild(candidate.version, newer.version) > 0))
                         newer = candidate;
-                    answered = true;
                 } catch (Exception e) {
                     if (error == null) error = reason(e);
                 }
             }
-            if (answered) error = null;
+            if (newer != null) error = null;
             final Release n = newer;
             final String err = error;
             main.post(() -> result.done(n, err));
@@ -170,7 +165,7 @@ final class UpdateCheck {
             // Answered (a button, or back): not shown again in this process.
             b.setPositiveButton(R.string.update_download, (d, w) -> {
                 pending = null;
-                open(a, r.download);
+                UpdateActivity.start(a, r.apk);
             });
             b.setOnCancelListener(d -> pending = null);
             b.setNegativeButton(R.string.update_later, (d, w) -> {
@@ -189,7 +184,7 @@ final class UpdateCheck {
                 });
             }
         } else {
-            b.setPositiveButton(R.string.update_download, (d, w) -> open(a, r.download));
+            b.setPositiveButton(R.string.update_download, (d, w) -> UpdateActivity.start(a, r.apk));
             b.setNegativeButton(R.string.update_later, null);
             b.setNeutralButton(R.string.update_page, (d, w) -> open(a, r.page));
         }
@@ -221,24 +216,22 @@ final class UpdateCheck {
     private static Release newestBeta(Context c, String current, boolean chinese) throws Exception {
         long highest = c.getPackageManager().getPackageInfo(c.getPackageName(), 0).versionCode;
         JSONArray releases = new JSONArray(request("?per_page=100", current));
-        Release best = null;
+        JSONObject best = null;
         for (int i = 0; i < releases.length(); i++) {
             JSONObject j = releases.getJSONObject(i);
             String tag = j.optString("tag_name");
             long code = BetaBuild.code(tag, j.optString("name"), j.optBoolean("prerelease"),
                     j.optBoolean("draft", true));
             if (code <= highest) continue;
-            Release r = parse(j, true, chinese);
-            String expected = "https://github.com/" + REPO + "/releases/download/" + tag + "/Aster-arm64.apk";
-            if (!expected.equals(r.download)) continue;
             highest = code;
-            best = r;
+            best = j;
         }
-        return best;
+        return best == null ? null : parse(best, highest, chinese);
     }
 
     private static String request(String which, String current) throws Exception {
         HttpURLConnection h = (HttpURLConnection) new URL(API + which).openConnection();
+        h.setInstanceFollowRedirects(false);
         h.setConnectTimeout(10_000);
         h.setReadTimeout(15_000);
         h.setRequestProperty("Accept", "application/vnd.github+json");
@@ -253,24 +246,23 @@ final class UpdateCheck {
         }
     }
 
-    private static Release parse(JSONObject j, boolean beta, boolean chinese) throws Exception {
+    private static Release parse(JSONObject j, long code, boolean chinese) throws Exception {
         String tag = j.getString("tag_name");
-        String page = j.optString("html_url", "https://github.com/" + REPO + "/releases/latest");
-        String download = page;
-        JSONArray assets = j.optJSONArray("assets");
-        for (int i = 0; assets != null && i < assets.length(); i++) {
-            JSONObject asset = assets.getJSONObject(i);
-            if (asset.optString("name").toLowerCase(Locale.ROOT).endsWith(".apk")) {
-                download = asset.optString("browser_download_url", page);
-                break;
-            }
-        }
-        String name = j.optString("name", tag);
-        String version = beta ? lastWord(name) : tag;
+        if (j.optBoolean("draft", true) || j.optBoolean("prerelease") != (code > 0))
+            throw new java.io.IOException("Unexpected release channel");
+        String version = code > 0 ? lastWord(j.getString("name")) : tag;
         if (version.startsWith("v") || version.startsWith("V")) version = version.substring(1);
-        if (beta && (version.isEmpty() || !Character.isDigit(version.charAt(0))))
-            throw new java.io.IOException("beta without a version: " + name);
-        return new Release(version, name, notes(j.optString("body", ""), chinese), download, page, beta);
+        JSONArray assets = j.getJSONArray("assets");
+        for (int i = 0; i < assets.length(); i++) {
+            JSONObject asset = assets.getJSONObject(i);
+            if (!UpdatePackage.NAME.equals(asset.optString("name")) ||
+                    !"uploaded".equals(asset.optString("state"))) continue;
+            UpdatePackage apk = new UpdatePackage(tag, version, code, asset.getLong("size"), asset.optString("digest"));
+            if (!apk.url().equals(asset.optString("browser_download_url")))
+                throw new java.io.IOException("Unexpected APK source");
+            return new Release(apk, notes(j.optString("body", ""), chinese));
+        }
+        throw new java.io.IOException("Missing Aster APK");
     }
 
     private static String lastWord(String s) {
@@ -304,6 +296,7 @@ final class UpdateCheck {
         StringBuilder out = new StringBuilder();
         for (String line : part.split("\n")) {
             String l = line.trim();
+            if (l.startsWith("<!-- aster-build ")) continue;
             if (l.matches(">?\\s*\\[![A-Z]+\\]")) continue;
             l = l.replaceFirst("^>\\s?", "")
                     .replaceFirst("^#{1,6}\\s+", "")

@@ -34,8 +34,11 @@ jobs:
           python3 .github/scripts/test_reuse_ios.py
           python3 .github/scripts/test_prerelease.py
           mkdir -p build/beta-test
-          javac --release 8 -Xlint:-options -d build/beta-test app/src/io/github/deadgl/aster/BetaBuild.java tests/host/BetaBuildTest.java
+          javac --release 8 -Xlint:-options -d build/beta-test \
+            app/src/io/github/deadgl/aster/{BetaBuild,UpdatePackage,UpdateRoot}.java \
+            tests/host/{BetaBuild,UpdatePackage}Test.java
           java -cp build/beta-test io.github.deadgl.aster.BetaBuildTest
+          java -cp build/beta-test io.github.deadgl.aster.UpdatePackageTest
           node site/diagnostics/test-inspect.mjs
       - name: Check successful main builds for unchanged iOS inputs
         id: restore

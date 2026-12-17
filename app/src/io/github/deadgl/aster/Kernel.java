@@ -416,6 +416,11 @@ final class Kernel {
     static synchronized void offline(Context c) throws IOException {
         synchronized (bootLock) { ++generation; }
         switchTo(c, Device.PHONE);
+        awaitGuestExit(c);
+    }
+
+    /** Also used before a confirmed root update, without changing the selected device. */
+    static synchronized void awaitGuestExit(Context c) throws IOException {
         if (panelAnswers(c)) throw new IOException("iOS is still running");
         for (int i = 0; i < 30; ++i) {
             File[] all = new File("/proc").listFiles();

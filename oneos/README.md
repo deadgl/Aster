@@ -22,7 +22,7 @@ To inspect the report, save the [offline reader](../site/diagnostics/Aster-Inspe
 
 The chord rehearsal runs a disposable worker. Release both volume buttons and then hold them together for 1.5 seconds within 15 seconds. A separate native parent polls key state and a heartbeat. It terminates only its child. The result is 0 on success or 3 if the combination could not be verified. The OS still receives the buttons. With no readable key device the check fails closed. Missing permissions are expected on many stock builds.
 
-The optional `--check-namespace` mode requires an existing privileged session. It creates a temporary child mount namespace and changes its propagation to private only after verifying a different namespace ID. It checks the parent identity after the child exits. No filesystem is overlaid and no service stopped. It returns 4 if unavailable. The app never requests this mode or obtains root. Avoid running any unverified file in a privileged session. Ordinary diagnostic reports can be reviewed and redacted before sharing.
+The optional `--check-namespace` mode requires an existing privileged session. It creates a temporary child mount namespace and changes its propagation to private only after verifying a different namespace ID. It checks the parent identity after the child exits. No filesystem is overlaid and no service stopped. It returns 4 if unavailable. Aster’s hardware report never requests this mode or obtains root. Avoid running any unverified file in a privileged session. Ordinary diagnostic reports can be reviewed and redacted before sharing.
 
 ## Display and input trials
 

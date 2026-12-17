@@ -12,7 +12,18 @@
 
 static unsigned writes,checks;
 static int deny;
+static int lease_error;
 static int fake(int fd,unsigned long op,void *arg) {
+    if (op==DRM_IOCTL_MODE_GET_LEASE) {
+        assert(fd==21);
+        if (lease_error) {errno=lease_error;return -1;}
+        struct drm_mode_get_lease *lease=arg;
+        assert(lease->count_objects>=3 && lease->objects_ptr);
+        uint32_t ids[]={68,201,160};
+        lease->count_objects=3;
+        memcpy((void *)(uintptr_t)lease->objects_ptr,ids,sizeof ids);
+        return 0;
+    }
     assert(fd==21 && op==DRM_IOCTL_MODE_ATOMIC);
     struct drm_mode_atomic *q=arg;
     assert(q->count_objs==1 && *(uint32_t *)(uintptr_t)q->objs_ptr==95);
@@ -34,6 +45,22 @@ static int fake(int fd,unsigned long op,void *arg) {
 #include "../lab/overlay.h"
 #undef ioctl
 int main(void) {
+    assert(inspect_scope(21,68,201,160)==SCOPE_ROUTE);
+    assert(inspect_scope(21,68,201,161)==SCOPE_PARTIAL);
+    lease_error=EACCES;
+    assert(inspect_scope(21,68,201,160)==SCOPE_DENIED);
+    lease_error=ENOTTY;
+    assert(inspect_scope(21,68,201,160)==SCOPE_UNKNOWN);
+    char table[]="             command   pid dev master a   uid      magic\n"
+                 "         test client  1234   3   y    y  1000          0\n";
+    FILE *stream=fmemopen(table,sizeof table-1,"r");
+    assert(stream && other_master(stream,3,42));
+    rewind(stream);
+    assert(!other_master(stream,3,1234));
+    rewind(stream);
+    assert(!other_master(stream,2,42));
+    fclose(stream);
+    assert(!writes && !checks);
     lab s={.fd=21,.path={.crtc=92},.background=17,.fb=30,.idle={.id=95},.pattern={30,92}};
     for (unsigned i=0;i<NPROP;i++) s.idle.props[i]=200+i;
     assert(!submit(&s,ADD_BARS) && !submit(&s,REMOVE_BARS));

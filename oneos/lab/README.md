@@ -8,10 +8,18 @@ Instale apenas **Aster-KMS-Lab-arm64.apk** para o teste. O aplicativo é separad
 
 1. Mantenha a tela interna desbloqueada e o aparelho frio, com mais de 20% de bateria. Salve o trabalho aberto. Inicie **Aster KMS Lab** pelo ícone ou por **Aster → Settings → Hardware Diagnostics → Aster KMS Lab**. Não conceda root ao Aster principal.
 2. Toque em **Check device with root**. Se o gerenciador permitir, dê acesso temporário apenas ao **Aster KMS Lab**. O laboratório consulta a rota DSI atual, o controlador, os ciclos de atualização, os planos e os botões. Ele cria um framebuffer próprio e pede ao driver a validação atômica sem exibi-lo.
-3. Se aparecer **Test blocked** ou **No KMS control**, pare e use **Copy local report**. Root não garante a posse do DRM. A One UI pode já ter esse controle. Não pare serviços, não altere o SELinux e não tente forçar o teste.
+3. Se aparecer **Test blocked** ou **Root verified · DRM access denied**, pare e use **Copy local report**. Root não garante a posse do DRM. A One UI pode já ter esse controle. Não pare serviços, não altere o SELinux e não tente forçar o teste.
 4. Se aparecer **Driver check passed**, o botão **Test real KMS · 3 seconds** fica disponível por até um minuto. Leia o aviso e confirme se quiser prosseguir. O laboratório repete a verificação. Espere a instrução, solte os botões, segure os dois volumes por 1,5 segundo e solte. O Android também pode alterar o volume.
 5. Procure uma faixa central com seis cores. A faixa deve desaparecer sozinha após três segundos. Para terminar antes, pressione os dois volumes novamente ou toque em **Stop test**. Ao sair do aplicativo, ele também solicita a retirada da faixa. Não use o botão de energia na combinação.
 6. Copie o relatório e anote se viu as cores e se a imagem normal retornou. O relatório é local. Revise o texto antes de compartilhar e remova a permissão de root do laboratório ao terminar. Se aparecer **Recovery unconfirmed**, não repita o teste.
+
+### Entender o bloqueio
+
+Se o driver recusar o `TEST_ONLY` com `EACCES` ou `EPERM`, o laboratório consulta `GET_LEASE` no mesmo descritor. Essa consulta só lê o conjunto de objetos autorizado. O laboratório mantém o teste de exibição bloqueado em todos os casos de recusa.
+
+- Se as duas chamadas forem negadas, o laboratório procura uma confirmação independente na tabela de clientes do driver, apenas se ela já estiver acessível. A mensagem `another process reports master=y` confirma que o kernel indicou outro processo com controle. Sem essa informação, a identidade do controlador permanece desconhecida.
+- Se a consulta listar conector, controlador e plano, a recusa da operação atômica exige investigação no driver. Uma lista incompleta indica que nem toda a rota escolhida consta na autorização.
+- `Exit 5` indica que uma condição do teste falhou antes da alteração de tela. O laboratório não monta debugfs, não registra nomes ou IDs de processos e não tenta obter controle à força.
 
 ## Scope and recovery
 
@@ -22,7 +30,7 @@ The lab has its own Android UID, no declared permissions and no receiver or serv
 - Only an already active, unique DSI path with advancing CRTC sequence and an unused RGB overlay qualifies. A background framebuffer must remain present. The driver must accept both test-only proposals. No forced master request, mode change, primary-plane write, plane-order change or takeover of an occupied overlay is attempted.
 - The native parent owns the device descriptor, framebuffer and idle-plane snapshot. Its worker has a 3 s display interval, a 1.35 s heartbeat limit and a 4.8 s absolute deadline. The deadline starts at worker launch, after the 15 s key rehearsal. Time to finish the removal ioctl is additional.
 - The parent stops its child on timeout, missing heartbeat, both volume keys, a lost input device or client cancellation. It removes only its own framebuffer from the selected plane. It checks the removal event, the original plane properties, the background framebuffer and the active timing. An unverified restoration is reported. A stuck kernel, blocked driver ioctl, simultaneous loss of both processes or device failure can defeat software recovery.
-- The main Aster package remains unprivileged. The KMS Lab build is published as a distinct Alpha. It never graduates automatically to Beta.
+- KMS testing never requests root for the main Aster package. The KMS Lab build is published as a distinct Alpha. It never graduates automatically to Beta.
 
 ## Verification
 

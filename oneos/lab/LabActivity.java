@@ -189,6 +189,7 @@ public final class LabActivity extends Activity {
 
     private final class Job implements Runnable {
         final boolean visible;
+        boolean accessDenied,otherMaster;
         volatile boolean cancelled;
         volatile Process process;
         Job(boolean show) {visible=show;}
@@ -203,6 +204,8 @@ public final class LabActivity extends Activity {
             ui.post(()->{
                 if (isDestroyed() || current!=this) return;
                 if (log.length()<12288) log.append(s+"\n");
+                if (s.startsWith("KMS access denied.")) accessDenied=true;
+                if (s.startsWith("DRM clients: another process")) otherMaster=true;
                 if (cancelled) return;
                 if (s.startsWith("Waiting for foreground")) state("Inspecting the driver","Reading the active DSI path and testing a new framebuffer.",TEXT);
                 if (s.startsWith("Release volume")) state("Hold both volume keys","Release first. Hold both for 1.5 seconds, then let go. You have 15 seconds.",ACCENT);
@@ -256,6 +259,10 @@ public final class LabActivity extends Activity {
             state("Display state restored","Both KMS events arrived. Note whether you actually saw the six bars.",ACCENT);
         } else if (code==7) {
             state("Test stopped","The supervisor checked the original state. See the report below.",WARN);
+        } else if (code==5 && job.accessDenied) {
+            state("Root verified · DRM access denied",job.otherMaster
+                ?"Another process controls the display. No display change was sent. Keep Android services running."
+                :"Both DRM requests were refused. The owner could not be confirmed. Keep Android services running.",WARN);
         } else {
             state("Test blocked","Check the report below. Do not stop Android services or change security settings.",WARN);
         }

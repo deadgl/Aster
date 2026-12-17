@@ -10,7 +10,16 @@
 4. Abra **Aster**, selecione **iPhone** e siga as verificações iniciais. A base usa iOS 27.2.1, modelo iPhone 14. O assistente obtém os componentes necessários dos servidores da Apple. Respeite a licença aplicável. Reserve cerca de 50 GB livres para a preparação inicial e espaço extra para uma segunda cópia do sistema e dos dados se usar rootful.
 5. Mantenha o Aster aberto e a tela ligada durante o primeiro boot. Antes de instalar pacotes, confira a tela inicial, o toque, o som e a rede. Abra as configurações do Android do Aster pelo atalho **Settings**, mantendo o ícone do Aster pressionado na tela inicial.
 
-A partir da versão com publicação automática, a opção **Beta builds** consulta as Betas pelo código da versão. As Alphas ficam disponíveis para instalação manual. Aplicativos antigos ainda consultam a tag legada `beta`. Para a primeira atualização, use o APK da nova pré-release.
+### Próximas atualizações pelo app
+
+Se o seu botão **Download** ainda abre o navegador, instale uma vez o APK da nova pré-release por cima da versão atual. Ative **Settings → Beta builds** para receber Betas. As Alphas e o KMS Lab continuam disponíveis separadamente no GitHub.
+
+1. No aviso inicial ou em **Settings → Check for updates**, toque em **Download**. Acompanhe o progresso no Aster. Você pode cancelar ou tentar de novo. **Release page** continua abrindo a página da versão.
+2. Aguarde **Ready to install**. O Aster confere tamanho, SHA-256, nome do pacote, versão mais nova e certificado de assinatura. Salve o trabalho no sistema convidado. Aguarde o fim de instalações, da preparação do firmware e de operações nos perfis.
+3. **Install** abre o instalador do Android. Se o Android pedir, autorize o Aster como fonte de instalação e volte ao app. Confirme a atualização no sistema. Você pode revogar essa autorização depois.
+4. **Install with root** é opcional. Ao confirmar, o Aster encerra os convidados antes de chamar o gerenciador de root, mesmo se o pedido for negado. O Android usa o mesmo UID para o Aster e seus convidados. Prefira uma autorização de uso único e revogue qualquer autorização salva antes de abrir o convidado novamente. Se o gerenciador só oferecer permissão permanente, prefira **Install**.
+
+Se o root estiver indisponível ou for negado, volte a **Install** sem baixar novamente. Se a instalação exceder 90 segundos, confira a versão instalada antes de repetir. O Android pode já ter recebido o APK. A atualização não executa comandos de KMS nem reinicia o aparelho.
 
 ## Ajustar a tela e a GPU
 

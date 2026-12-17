@@ -7,6 +7,7 @@
 #include <sys/mman.h>
 #include "../src/device_route.h"
 #include "../src/supervisor.h"
+#include "access.h"
 
 enum { FB, CRTC, SX, SY, SW, SH, DX, DY, DW, DH, NPROP };
 static const char *const prop_names[NPROP] = {
@@ -219,12 +220,19 @@ static bool prepare(lab *s) {
             int e=errno;
             printf("Atomic TEST_ONLY plane=%u errno=%d (%s)\n",s->idle.id,e,strerror(e));
             if (e==EACCES || e==EPERM || e==EBUSY) {
-                puts("No KMS control. Android may own DRM master. No forced takeover.");
+                explain_refusal(s->fd,s->path.connector,s->path.crtc,s->idle.id,e);
                 return false;
             }
             continue;
         }
-        if (!submit(s,CHECK_REMOVE) || !idle_now(s) || !clocks || !unchanged(s)) return false;
+        if (!submit(s,CHECK_REMOVE)) {
+            int e=errno;
+            printf("Restore TEST_ONLY plane=%u errno=%d (%s)\n",s->idle.id,e,strerror(e));
+            if (e==EACCES || e==EPERM || e==EBUSY)
+                explain_refusal(s->fd,s->path.connector,s->path.crtc,s->idle.id,e);
+            return false;
+        }
+        if (!idle_now(s) || !clocks || !unchanged(s)) return false;
         printf("TEST_ONLY add and idle snapshot accepted on plane %u\n",s->idle.id);
         return true;
     }

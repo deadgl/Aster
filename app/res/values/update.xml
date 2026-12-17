@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="update_screen">Aster update</string>
+    <string name="update_target">%1$s → %2$s</string>
+    <string name="update_fetch">Downloading from GitHub</string>
+    <string name="update_bytes">%1$d%% · %2$s of %3$s</string>
+    <string name="update_verify">Verifying update…</string>
+    <string name="update_verified">Ready to install</string>
+    <string name="update_explain">The file size, SHA-256, package, version and signing certificate match. Save your work before installing. The update closes Aster and its guests.</string>
+    <string name="update_problem">Update unavailable</string>
+    <string name="update_retry">Retry download</string>
+    <string name="update_install">Install</string>
+    <string name="update_root">Install with root</string>
+    <string name="update_close">Close</string>
+    <string name="update_confirm_root">Install Aster %1$s with root?</string>
+    <string name="update_root_notice">This stops all running guests before requesting Android root, even if you deny the request. Aster and its guests share an Android user ID. Grant root only once and revoke any saved grant before starting a guest again. Use Install for the standard Android installer.</string>
+    <string name="update_authorize">Allow Aster to install apps from this source, then return here. You can revoke this permission after updating.</string>
+    <string name="update_open">Opening Android installer…</string>
+    <string name="update_installing">Installing with root…</string>
+    <string name="update_no_root">Root installation failed or was denied. Tap Install to use the Android installer. Revoke any saved root grant before reopening a guest.</string>
+    <string name="update_no_installer">Android could not open the installer. Check that Aster can install apps from this source.</string>
+    <string name="update_incomplete">Installation cancelled or unsuccessful. You can try again with the verified download.</string>
+    <string name="update_timeout">Root installation timed out. Check the installed version before retrying. Revoke any saved root grant.</string>
+    <string name="update_busy">Wait for firmware, app and profile operations to finish, then try again.</string>
+    <string name="update_success">Update installed. Reopen Aster.</string>
+</resources>

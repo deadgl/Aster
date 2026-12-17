@@ -124,9 +124,15 @@ static int test(bool show) {
         return 2;
     }
     if (!acknowledge()) return 3;
+    puts("Android root verified (uid=0, euid=0). DRM access checked separately.");
     bool buttons=find_keys();
     lab state={.fd=card(),.route=active_dsi,.cancelled=emergency};
     if (state.fd<0) {puts("No single accessible active DSI panel");return 4;}
+    char name[64]={0};
+    struct drm_version driver={.name_len=sizeof(name)-1,.name=name};
+    if (!ioctl(state.fd,DRM_IOCTL_VERSION,&driver) && driver.name_len && driver.name_len<sizeof name &&
+        strspn(name,"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-")==driver.name_len)
+        printf("DRM driver %s %d.%d.%d\n",name,driver.version_major,driver.version_minor,driver.version_patchlevel);
     bool eligible=prepare(&state) && buttons && !client_gone();
     int result=5;
     bool can_free=true;

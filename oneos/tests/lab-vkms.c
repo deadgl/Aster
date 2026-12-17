@@ -69,11 +69,13 @@ int main(void) {
     assert(!ioctl(fd,DRM_IOCTL_MODE_SETCRTC,&output));
     lab other={.fd=open("/dev/dri/card0",O_RDWR|O_CLOEXEC|O_NONBLOCK),.route=virtual_path};
     assert(other.fd>=0 && !prepare(&other) && other.fb && !other.validated);
+    assert(inspect_scope(other.fd,connector,crtc,other.idle.id)==SCOPE_DENIED);
     assert(drop_pattern(&other));
     close(other.fd);
     puts("VKMS non-master refused");
     lab test={.fd=fd,.route=virtual_path};
     assert(prepare(&test) && test.original_fb==background.fb);
+    assert(inspect_scope(test.fd,connector,crtc,test.idle.id)==SCOPE_ROUTE);
     assert(!submit(&test,ADD_BARS));
     test.validated=true;
     session_t t={&test,show_worker,NULL,restore_plane,5500,1600};
